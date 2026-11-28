@@ -113,7 +113,7 @@ export const gems: Gem[] = [
     versionNote: "406 on this version",
     updated: "17 Nov 2026",
     icon: "/icons/verbi.jpg",
-    layout: "quiet",
+    layout: "feature",
     from: "right",
   },
   {
@@ -184,17 +184,27 @@ export const noteLines = [
   "An estimate is a range. A missing number stays missing.",
   "A download figure is inferred from ratings. The store does not report one.",
   "The rating is the store average.",
+  "The score is out of 100. A missing fact is left out of it.",
+  "An address is kept only when it is on the store listing or the developer's site during the run. Placeholders and no-reply addresses are dropped.",
   "The green line is a picture of the climb. It is not a measured series.",
 ] as const;
 
 export const faqs = [
   {
     q: "What am I looking at?",
-    a: `Six public apps from the top range of a run on ${recorded}. The icons, names, and publishers are the store's.`,
+    a: `Public apps from the top range of a run on ${recorded}. The cards are six of them. The list is every app in that range. The icons, names, and publishers are the store's.`,
+  },
+  {
+    q: "Where does a record come from?",
+    a: "A run reads the App Store, Google Play, and the developer's site. An address is kept only when it is on the page during that run. Placeholders and no-reply addresses are dropped. An address you've set aside stays off the send.",
+  },
+  {
+    q: "What is the score?",
+    a: "A number out of 100. A missing fact is left out of the score. It is not treated as zero.",
   },
   {
     q: "What does the month include?",
-    a: "Up to 1,000 matching app records. A signal when the record has one. An estimated range when it has one. An estimated download figure, inferred from ratings. The store rating. New rows on the sheet you already keep.",
+    a: "Up to 1,000 matching app records. A signal when the record has one. An estimated range when it has one. An estimated download figure, inferred from ratings. The store rating. A score out of 100. New rows on the sheet you already keep.",
   },
   {
     q: "How do I get access?",

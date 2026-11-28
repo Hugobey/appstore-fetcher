@@ -66,8 +66,8 @@ export default function App() {
           <span>MobileGems</span>
         </a>
         <p>
-          Six apps from the top range of a run on {recorded}. Monthly figures and download figures
-          are estimates. Ratings are the store's. The command is <code>./appscout</code>.
+          Apps from the top range of a run on {recorded}. Monthly figures and download figures are
+          estimates. Ratings are the store's. The command is <code>./appscout</code>.
         </p>
         <a className="quiet" href={accessHref}>
           {accessMail}

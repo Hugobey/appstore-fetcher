@@ -1,32 +1,59 @@
 import { ClaudeMark } from "./ClaudeMark";
 import { Rise } from "./Rise";
 
-const notes = [
-  "Quick idea for you",
-  "Loved the post. Got a minute?",
-  "Following up on my last note",
-  "Circling back",
-  "Any thoughts on this?",
-  "Just bumping this up",
-];
-
+const sources = ["App Store", "Google Play", "Developer site"];
+const dropped = ["no-reply", "example.com", "set aside"];
 const agents = ["Search", "Draft", "Follow up"];
 
 export function Elsewhere() {
   return (
     <div id="elsewhere">
-      <section className="else else-in">
-        <h2>Still digging?</h2>
-        <div className="feed-roll" aria-hidden="true">
-          <div className="feed-track">
-            {[0, 1].map((copy) => (
-              <ul className="feed" key={copy}>
-                {notes.map((note) => (
-                  <li key={`${copy}-${note}`}>{note}</li>
-                ))}
-              </ul>
+      <section className="else else-sources" aria-labelledby="sources-title">
+        <div>
+          <p className="kicker">Sources</p>
+          <h2 id="sources-title">Read it where it lives.</h2>
+          <p className="lede">
+            App Store, Google Play, and the developer's own site. Each run reads them again. An address
+            has to be on the page now.
+          </p>
+          <ul className="source-notes">
+            <li>Placeholder addresses are dropped.</li>
+            <li>No-reply addresses are dropped.</li>
+            <li>An address you've set aside stays off the send.</li>
+          </ul>
+        </div>
+        <div className="source-board">
+          <ul className="source-nodes">
+            {sources.map((source) => (
+              <li key={source}>{source}</li>
             ))}
-          </div>
+          </ul>
+          <svg className="source-flow" viewBox="0 0 120 168" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M2 28 C 46 28, 74 84, 116 84" pathLength={100} />
+            <path d="M2 84 H 116" pathLength={100} />
+            <path d="M2 140 C 46 140, 74 84, 116 84" pathLength={100} />
+            <circle cx="116" cy="84" r="3.2" />
+          </svg>
+          <article className="source-kept">
+            <p className="kicker">Kept</p>
+            <p>
+              <small>Signal</small>
+              High-Velocity Indie
+            </p>
+            <p>
+              <small>Estimated</small>
+              $10k - $50k MRR
+            </p>
+            <p className="source-score">
+              <small>Score</small>
+              85<span>/100</span>
+            </p>
+          </article>
+          <ul className="source-drop" aria-hidden="true">
+            {dropped.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </div>
       </section>
 

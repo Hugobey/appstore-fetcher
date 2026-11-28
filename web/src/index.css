@@ -331,10 +331,157 @@ code {
   font-size: clamp(2.3rem, 4.4vw, 4.2rem);
 }
 
-.collection-head p:last-child {
+.collection-head p:last-of-type {
   color: var(--mist);
   max-width: 34rem;
   font-size: 0.95rem;
+}
+
+.view-switch {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 0.95rem;
+  padding: 0.18rem;
+  border: 1px solid var(--line);
+}
+
+.view-switch button {
+  min-height: 2.35rem;
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  background: transparent;
+  color: var(--mist);
+  cursor: pointer;
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.view-switch button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--night);
+}
+
+.listing {
+  min-width: 0;
+  padding: 0.85rem 4vw 2.4rem;
+}
+
+.listing ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listing-head,
+.listing-row {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1.7fr) 5rem minmax(8.5rem, 1fr) minmax(8.5rem, 0.85fr) 3.4rem 5.2rem;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+
+.listing-head {
+  padding: 0 0 0.55rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--mist);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.listing-row {
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.listing-app {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.listing-app img {
+  width: 2.45rem;
+  height: 2.45rem;
+  flex: none;
+  border-radius: 22%;
+  object-fit: cover;
+}
+
+.listing-app div {
+  min-width: 0;
+}
+
+.listing-app strong {
+  display: block;
+  font-family: "Geist Variable", Geist, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.listing-app small,
+.listing-meta {
+  color: var(--mist);
+}
+
+.listing-app small {
+  display: block;
+  margin-top: 0.12rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.listing-meta {
+  display: contents;
+}
+
+.listing-meta p,
+.listing-score {
+  margin: 0;
+}
+
+.listing-meta small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.listing-score {
+  color: var(--rise);
+  font-family: "Geist Variable", Geist, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.listing-score small {
+  margin-left: 0.12rem;
+  color: var(--mist);
+  font-size: 0.72rem;
+  letter-spacing: 0;
+}
+
+.collection[data-view="list"] {
+  height: auto !important;
+}
+
+.collection[data-view="list"] .collection-pin {
+  position: relative;
+  display: block;
+  height: auto;
+  overflow: visible;
 }
 
 .collection-viewport {
@@ -753,41 +900,175 @@ html[data-motion="on"] .burns .rise-dot {
   border-top: 1px solid var(--line);
 }
 
-.else-in {
-  min-height: 78vh;
+.else-sources {
+  align-items: center;
 }
 
-.feed-roll {
-  height: 24rem;
-  overflow: hidden;
-  mask-image: linear-gradient(transparent, #000 12%, #000 82%, transparent);
-}
-
-.feed-track {
-  animation: feed 22s linear infinite;
-}
-
-.feed {
+.source-notes {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 28rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
   list-style: none;
+  color: var(--mist);
+}
+
+.source-notes li {
+  padding-left: 0.85rem;
+  border-left: 1px solid rgba(143, 211, 154, 0.45);
+}
+
+.source-board {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 0.9fr) 6.75rem minmax(0, 1.15fr);
+  grid-template-areas:
+    "nodes flow kept"
+    "drop drop drop";
+  gap: 0.9rem 0.2rem;
+  width: min(100%, 42rem);
+  justify-self: end;
+}
+
+.source-nodes {
+  grid-area: nodes;
+  display: grid;
+  grid-template-rows: 1fr 1fr 1fr;
+  height: 11.2rem;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 0.85rem;
+  list-style: none;
 }
 
-.feed li {
-  border-top: 1px solid var(--line);
-  padding-top: 0.7rem;
-  color: rgba(236, 234, 230, 0.34);
+.source-nodes li {
+  display: flex;
+  align-items: center;
+  margin: 0.28rem 0.35rem 0.28rem 0;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  background: rgba(236, 234, 230, 0.03);
   font-family: "Geist Variable", Geist, system-ui, sans-serif;
   font-weight: 500;
-  font-size: clamp(1.35rem, 2.3vw, 1.9rem);
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   line-height: 1.15;
 }
 
-.feed li:nth-child(odd) {
-  color: rgba(236, 234, 230, 0.72);
+.source-flow {
+  grid-area: flow;
+  width: 100%;
+  height: 11.2rem;
+  overflow: visible;
+}
+
+.source-flow path {
+  fill: none;
+  stroke: var(--ice);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.source-flow circle {
+  fill: var(--rise);
+}
+
+.source-kept {
+  grid-area: kept;
+  align-self: center;
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1.05rem 1.05rem;
+  border: 1px solid var(--line);
+  border-top-color: rgba(143, 211, 154, 0.5);
+  background: rgba(236, 234, 230, 0.03);
+}
+
+.source-kept p {
+  font-family: "Geist Variable", Geist, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.source-kept small,
+.source-score span {
+  display: block;
+  margin-bottom: 0.18rem;
+  color: var(--mist);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.62rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.source-score {
+  color: var(--rise);
+  font-size: 1.85rem;
+  letter-spacing: -0.05em;
+}
+
+.source-score span {
+  display: inline;
+  margin: 0 0 0 0.15rem;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.85rem;
+}
+
+.source-drop {
+  grid-area: drop;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-drop li {
+  color: var(--mist);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: line-through;
+  text-decoration-color: var(--burn);
+}
+
+html[data-motion="on"] .source-flow path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: source-draw 1.6s var(--ease) forwards;
+}
+
+html[data-motion="on"] .source-flow path:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+html[data-motion="on"] .source-flow path:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+html[data-motion="on"] .source-flow circle {
+  opacity: 0;
+  animation: source-dot 0.45s var(--ease) 1.15s forwards;
+}
+
+html[data-motion="on"] .source-kept {
+  animation: source-kept 0.8s var(--ease) 0.7s forwards;
+}
+
+html[data-motion="on"] .source-drop li {
+  animation: source-strike 0.7s var(--ease) 1.05s forwards;
+}
+
+html[data-motion="on"] .source-drop li:nth-child(2) {
+  animation-delay: 1.18s;
+}
+
+html[data-motion="on"] .source-drop li:nth-child(3) {
+  animation-delay: 1.31s;
 }
 
 .else .lede {
@@ -1048,14 +1329,66 @@ html[data-motion="on"] .burns .rise-dot {
 
 .pricing {
   display: grid;
+  gap: 4.5rem;
+  align-items: start;
+}
+
+.pricing-top {
+  display: grid;
   gap: 2.5rem;
   align-items: start;
 }
 
+.compare {
+  border-top: 1px solid var(--line);
+}
+
+.compare-head,
+.compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr) minmax(0, 1.15fr);
+  gap: 1rem 1.5rem;
+  align-items: baseline;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.compare-head {
+  color: var(--mist);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.compare-head span:last-child {
+  color: var(--rise);
+}
+
+.compare-group h3 {
+  margin: 1.7rem 0 0.2rem;
+  color: var(--ice);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.66rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.compare-row span:nth-child(2) {
+  color: var(--mist);
+}
+
+.compare-row span:last-child {
+  color: var(--paper);
+}
+
 .plan {
   border: 1px solid var(--line);
+  border-top-color: rgba(143, 211, 154, 0.5);
   padding: 1.4rem 1.4rem 1.5rem;
   max-width: 28rem;
+  background: rgba(236, 234, 230, 0.03);
 }
 
 .plan ul {
@@ -1223,19 +1556,19 @@ html[data-motion="on"] .burns .rise-dot {
     justify-content: center;
   }
 
-  .else-in,
+  .else-sources,
   .else-tokens,
   .else-reply,
   .command,
   .notes,
-  .pricing {
+  .pricing-top {
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     gap: 4rem;
   }
 
-  .else-in .feed-roll {
+  .pricing-top .plan {
     justify-self: end;
-    width: min(100%, 32rem);
+    width: min(100%, 26rem);
   }
 
   .site-footer {
@@ -1263,6 +1596,111 @@ html[data-motion="on"] .burns .rise-dot {
 
   .burns {
     grid-template-columns: 1fr;
+  }
+
+  .source-board {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "nodes"
+      "flow"
+      "kept"
+      "drop";
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  .source-nodes,
+  .source-flow {
+    height: auto;
+  }
+
+  .source-nodes {
+    gap: 0.55rem;
+  }
+
+  .source-nodes li {
+    min-height: 3rem;
+    margin: 0;
+  }
+
+  .source-flow {
+    width: 2px;
+    height: 2.4rem;
+    justify-self: start;
+    margin-left: 1.15rem;
+    background: var(--ice);
+  }
+
+  .source-flow path,
+  .source-flow circle {
+    display: none;
+  }
+
+  .listing-head {
+    display: none;
+  }
+
+  .listing-row,
+  .listing-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .listing-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7rem 1rem;
+    grid-column: 1 / -1;
+    padding-top: 0.15rem;
+  }
+
+  .listing-meta small {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 0.12rem;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    display: block;
+    color: var(--mist);
+    font-family: "Geist Mono Variable", ui-monospace, monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .compare-head {
+    display: none;
+  }
+
+  .compare-row {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+    padding: 0.95rem 0;
+  }
+
+  .compare-row span:first-child {
+    font-family: "Geist Variable", Geist, system-ui, sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+
+  .compare-row span:nth-child(2)::before {
+    content: "By hand · ";
+    font-family: "Geist Mono Variable", ui-monospace, monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .compare-row span:nth-child(3)::before {
+    content: "MobileGems · ";
+    color: var(--rise);
+    font-family: "Geist Mono Variable", ui-monospace, monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .collection {
@@ -1329,9 +1767,41 @@ html[data-motion="on"] .burns .rise-dot {
   }
 }
 
-@keyframes feed {
+@keyframes source-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
   to {
-    transform: translateY(-50%);
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes source-dot {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes source-kept {
+  from {
+    border-top-color: rgba(143, 211, 154, 0.18);
+  }
+  to {
+    border-top-color: rgba(143, 211, 154, 0.95);
+  }
+}
+
+@keyframes source-strike {
+  from {
+    opacity: 0.35;
+    text-decoration-color: transparent;
+  }
+  to {
+    opacity: 0.9;
+    text-decoration-color: var(--burn);
   }
 }
 
@@ -1389,7 +1859,10 @@ html[data-motion="on"] .burns .rise-dot {
 @media (prefers-reduced-motion: reduce) {
   .hero-media img,
   .diamond-spin,
-  .feed-track,
+  .source-flow path,
+  .source-flow circle,
+  .source-kept,
+  .source-drop li,
   .caret,
   .term-scan i,
   .rise-line,
@@ -1400,8 +1873,16 @@ html[data-motion="on"] .burns .rise-dot {
     animation: none;
   }
 
-  .rise-line {
+  .rise-line,
+  .source-flow path {
     stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .source-flow circle,
+  .source-kept,
+  .source-drop li {
+    opacity: 1;
   }
 
   .rise-fill,
