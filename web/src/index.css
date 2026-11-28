@@ -9,6 +9,7 @@
   --mist: #a39e96;
   --ice: #9bb8c9;
   --rise: #8fd39a;
+  --burn: #e7a08a;
   --line: rgba(236, 234, 230, 0.14);
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -56,6 +57,11 @@
   html {
     scroll-behavior: auto;
   }
+}
+
+h2,
+#collection {
+  scroll-margin-top: 7rem;
 }
 
 .skip {
@@ -117,15 +123,27 @@ code {
   z-index: 20;
   display: grid;
   grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "brand access"
+    "nav nav";
   align-items: center;
-  gap: 1.5rem;
-  padding: 1rem 4vw;
+  gap: 0.65rem 1.5rem;
+  padding: 0.85rem 4vw 0.7rem;
   background: linear-gradient(180deg, rgba(7, 8, 9, 0.55), rgba(7, 8, 9, 0));
 }
 
+.site-header .brand {
+  grid-area: brand;
+}
+
 .site-header nav {
-  display: none;
-  gap: 1.35rem;
+  display: flex;
+  grid-area: nav;
+  gap: 1.15rem;
+}
+
+.header-access {
+  grid-area: access;
 }
 
 .site-header[data-edge] {
@@ -154,6 +172,7 @@ code {
 }
 
 .site-header nav a:hover,
+.site-header nav a[aria-current="page"],
 .header-access:hover {
   color: var(--paper);
 }
@@ -299,12 +318,12 @@ code {
 
 .collection-head h2,
 .else h2,
-.bridge h2,
 .command h2,
 .notes h2,
 .pricing h2,
 .faq h2,
-.close h2 {
+.close h2,
+.missing h2 {
   font-family: "Geist Variable", Geist, system-ui, sans-serif;
   font-weight: 500;
   letter-spacing: -0.05em;
@@ -430,9 +449,20 @@ html[data-motion="on"] .gem.is-in {
   border-left: 1px solid rgba(143, 211, 154, 0.45);
 }
 
-.gem-signal {
+.gem-signal,
+.gem-score {
   width: min(82vw, 29rem);
   border-top-color: rgba(143, 211, 154, 0.45);
+}
+
+.score-xl {
+  margin-top: 0.7rem;
+  color: var(--rise);
+  font-family: "Geist Variable", Geist, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  line-height: 0.86;
+  font-size: clamp(3.4rem, 5vw, 4.8rem);
 }
 
 .gem-icon {
@@ -582,6 +612,7 @@ html[data-motion="on"] .gem.is-in .gem-facts dd {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
   margin: 0;
   font-family: "Geist Variable", Geist, system-ui, sans-serif;
   font-weight: 500;
@@ -601,17 +632,37 @@ html[data-motion="on"] .gem.is-in .gem-facts dd {
   text-transform: uppercase;
 }
 
+.rise-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem 1.2rem;
+  align-items: end;
+}
+
+.rise-figure:first-child {
+  grid-column: 1 / -1;
+}
+
+.rise-figure-wide {
+  grid-column: auto;
+}
+
 .rise {
   display: block;
   width: 100%;
   height: auto;
   margin-top: 0.35rem;
   overflow: visible;
+  color: var(--rise);
+}
+
+.rise-burn {
+  color: var(--burn);
 }
 
 .rise-line {
   fill: none;
-  stroke: var(--rise);
+  stroke: currentColor;
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -622,7 +673,7 @@ html[data-motion="on"] .gem.is-in .gem-facts dd {
 
 .rise-glow,
 .rise-dot {
-  fill: var(--rise);
+  fill: currentColor;
 }
 
 .rise-glow {
@@ -679,14 +730,19 @@ html[data-motion="on"] .chev-up {
   animation: rise-lift 2.8s var(--ease) infinite;
 }
 
-html[data-motion="on"] .bridge-rise .rise-dot,
-html[data-motion="on"] .bridge-rise .rise-glow {
+html[data-motion="on"] .burns .rise-line {
+  stroke-dashoffset: 100;
+  animation: rise-draw 1.7s var(--ease) forwards;
+}
+
+html[data-motion="on"] .burns .rise-dot,
+html[data-motion="on"] .burns .rise-glow {
   transform-box: fill-box;
   transform-origin: center;
 }
 
-html[data-motion="on"] .bridge-rise .rise-dot {
-  animation: rise-pulse 2.6s var(--ease) infinite;
+html[data-motion="on"] .burns .rise-dot {
+  animation: rise-pulse 2.6s var(--ease) 1.7s infinite;
 }
 
 .else {
@@ -734,215 +790,112 @@ html[data-motion="on"] .bridge-rise .rise-dot {
   color: rgba(236, 234, 230, 0.72);
 }
 
-.else-ai {
+.else .lede {
+  margin-top: 0.9rem;
+}
+
+.else-tokens {
   min-height: 82vh;
   background: var(--char);
   align-items: center;
 }
 
-.orbit {
-  position: relative;
-  width: min(100%, 24rem);
-  aspect-ratio: 1;
-  justify-self: center;
-  overflow: clip;
-}
-
-.orbit-ring {
-  position: absolute;
-  inset: 0;
-  animation: spin 32s linear infinite;
-}
-
-.orbit-ring span {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 5.4rem;
-  margin: -1.15rem 0 0 -2.7rem;
-  transform: rotate(calc(var(--i) * 45deg)) translateY(-9rem) rotate(calc(var(--i) * -45deg));
-}
-
-.orbit-ring b {
-  display: block;
-  padding: 0.55rem 0.2rem;
-  border-radius: 4px;
-  background: linear-gradient(145deg, #f7f4ee, #d5e2ea 42%, #8eacbc 70%, #2a3338);
-  color: #101214;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 10px 18px rgba(0, 0, 0, 0.28);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
-  font-size: 0.68rem;
-  font-weight: 500;
-  font-style: normal;
-  letter-spacing: 0.14em;
-  line-height: 1;
-  text-align: center;
-  text-transform: uppercase;
-  animation: spin 32s linear infinite reverse;
-}
-
-.orbit-core {
-  position: absolute;
-  inset: 30%;
+.token-board {
   display: grid;
-  place-items: center;
-  margin: 0;
+  gap: 1.15rem;
+  width: min(100%, 36rem);
+  justify-self: end;
+  padding: 1.2rem 1.2rem 0.85rem;
   border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--ice);
-  font-family: "Geist Variable", Geist, system-ui, sans-serif;
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  font-size: 1.35rem;
+  background: #0c0e10;
 }
 
-.else-db {
-  align-items: start;
-}
-
-.contrast {
-  display: grid;
-  gap: 1.25rem;
-}
-
-.stale {
-  display: grid;
-}
-
-.stale p {
-  display: grid;
-  grid-template-columns: 3.2rem 1fr 0.7fr;
-  gap: 0.8rem;
-  align-items: center;
-  margin: 0;
-  padding: 0.55rem 0;
-  border-top: 1px solid rgba(236, 234, 230, 0.16);
-  color: rgba(236, 234, 230, 0.42);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
-  font-size: 0.78rem;
-  letter-spacing: 0.12em;
-}
-
-.stale i {
-  display: block;
-  height: 1px;
-  background: rgba(236, 234, 230, 0.28);
-}
-
-.fresh-set {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.7rem;
-}
-
-.fresh-set article {
+.token-head {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  min-width: 0;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid rgba(143, 211, 154, 0.32);
-  background: #101214;
+  gap: 0.95rem;
 }
 
-.fresh-set img,
-.constellation img {
-  border-radius: 22%;
-  object-fit: cover;
-}
-
-.fresh-set img {
-  width: 2.7rem;
-  height: 2.7rem;
-  flex: none;
-}
-
-.fresh-set p {
+.token-head p {
   font-family: "Geist Variable", Geist, system-ui, sans-serif;
   font-weight: 500;
-  letter-spacing: -0.03em;
-  font-size: 0.92rem;
-  line-height: 1.15;
+  letter-spacing: -0.045em;
+  font-size: clamp(1.7rem, 2.6vw, 2.3rem);
 }
 
-.bridge {
-  position: relative;
-  display: grid;
-  align-content: end;
-  justify-items: start;
-  gap: 1.1rem;
-  min-height: 78vh;
-  padding: 8vh 4vw 12vh;
-  border-top: 1px solid var(--line);
-  overflow: hidden;
+.claude-mark {
+  width: 4.6rem;
+  flex: none;
+  perspective: 480px;
 }
 
-.constellation {
+.token-rule {
+  height: 1px;
+  background: linear-gradient(90deg, rgba(231, 160, 138, 0.75), rgba(231, 160, 138, 0));
+}
+
+.agents {
   position: relative;
-  width: min(100%, 46rem);
-  height: 18rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.7rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.constellation li {
-  position: absolute;
+.agents li {
+  position: relative;
+  padding: 0.42rem 0.7rem;
+  border: 1px solid rgba(231, 160, 138, 0.45);
+  background: #0c0e10;
+  color: var(--paper);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.constellation li:nth-child(1) {
-  top: 0;
-  left: 0;
-  width: 5.6rem;
+.burns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem 1rem;
+  color: var(--burn);
 }
 
-.constellation li:nth-child(2) {
-  top: 1.2rem;
-  left: 38%;
-  width: 3.4rem;
+.burns p {
+  margin: 0;
+  min-width: 0;
 }
 
-.constellation li:nth-child(3) {
-  top: 0.2rem;
-  right: 0;
-  width: 4.6rem;
+.burns small {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--mist);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.constellation li:nth-child(4) {
-  bottom: 0.4rem;
-  left: 18%;
-  width: 4rem;
+.else-reply {
+  align-items: center;
 }
 
-.constellation li:nth-child(5) {
-  bottom: 1.4rem;
-  left: 52%;
-  width: 3.1rem;
+.reply {
+  margin: 0;
+  width: min(100%, 36rem);
+  justify-self: end;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  background: #fff;
 }
 
-.constellation li:nth-child(6) {
-  right: 8%;
-  bottom: 0;
-  width: 5rem;
-}
-
-.constellation img {
+.reply img {
   display: block;
   width: 100%;
   height: auto;
-  box-shadow: 0 16px 28px rgba(0, 0, 0, 0.35);
-}
-
-.bridge-rise {
-  width: min(100%, 46rem);
-  color: var(--rise);
-}
-
-.bridge-diamond {
-  width: 3.4rem;
-  perspective: 480px;
 }
 
 .command {
@@ -1039,6 +992,26 @@ html[data-motion="on"] .bridge-rise .rise-dot {
   border-top: 1px solid var(--line);
 }
 
+.sheet .notes,
+.sheet .pricing {
+  padding-top: max(12vh, 7.5rem);
+  border-top: 0;
+}
+
+.missing {
+  min-height: 70svh;
+  padding: max(12vh, 7.5rem) 4vw 12vh;
+}
+
+.missing .lede {
+  margin-top: 1rem;
+}
+
+.missing .quiet {
+  display: inline-block;
+  margin-top: 1.4rem;
+}
+
 .notes {
   display: grid;
   gap: 2.5rem;
@@ -1053,6 +1026,10 @@ html[data-motion="on"] .bridge-rise .rise-dot {
 
 .notes dt code {
   font-size: 0.95rem;
+}
+
+.notes .lede {
+  margin-top: 0.9rem;
 }
 
 .notes dd,
@@ -1231,17 +1208,24 @@ html[data-motion="on"] .bridge-rise .rise-dot {
 }
 
 @media (min-width: 900px) {
+  h2,
+  #collection {
+    scroll-margin-top: 5rem;
+  }
+
   .site-header {
     grid-template-columns: 1fr auto 1fr;
+    grid-template-areas: "brand nav access";
+    align-items: center;
   }
 
   .site-header nav {
-    display: flex;
+    justify-content: center;
   }
 
   .else-in,
-  .else-ai,
-  .else-db,
+  .else-tokens,
+  .else-reply,
   .command,
   .notes,
   .pricing {
@@ -1252,10 +1236,6 @@ html[data-motion="on"] .bridge-rise .rise-dot {
   .else-in .feed-roll {
     justify-self: end;
     width: min(100%, 32rem);
-  }
-
-  .else-ai .orbit {
-    justify-self: end;
   }
 
   .site-footer {
@@ -1275,33 +1255,13 @@ html[data-motion="on"] .bridge-rise .rise-dot {
     right: 6vw;
   }
 
-  .orbit {
-    width: min(100%, 22rem);
+  .token-board,
+  .reply {
+    justify-self: stretch;
+    width: 100%;
   }
 
-  .orbit-ring span {
-    transform: rotate(calc(var(--i) * 45deg)) translateY(-8rem) rotate(calc(var(--i) * -45deg));
-  }
-
-  .constellation {
-    display: flex;
-    flex-wrap: wrap;
-    height: auto;
-    gap: 0.7rem;
-  }
-
-  .constellation li,
-  .constellation li:nth-child(1),
-  .constellation li:nth-child(2),
-  .constellation li:nth-child(3),
-  .constellation li:nth-child(4),
-  .constellation li:nth-child(5),
-  .constellation li:nth-child(6) {
-    position: static;
-    width: 3.5rem;
-  }
-
-  .fresh-set {
+  .burns {
     grid-template-columns: 1fr;
   }
 
@@ -1333,7 +1293,8 @@ html[data-motion="on"] .bridge-rise .rise-dot {
   .gem-editorial,
   .gem-place,
   .gem-quiet,
-  .gem-signal {
+  .gem-signal,
+  .gem-score {
     width: 100%;
     min-height: 0;
   }
@@ -1371,12 +1332,6 @@ html[data-motion="on"] .bridge-rise .rise-dot {
 @keyframes feed {
   to {
     transform: translateY(-50%);
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 
@@ -1435,8 +1390,6 @@ html[data-motion="on"] .bridge-rise .rise-dot {
   .hero-media img,
   .diamond-spin,
   .feed-track,
-  .orbit-ring,
-  .orbit-ring b,
   .caret,
   .term-scan i,
   .rise-line,

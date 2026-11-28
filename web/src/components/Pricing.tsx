@@ -4,6 +4,8 @@ const included = [
   "Up to 1,000 matching app records a month",
   "A signal when the record has one",
   "An estimated range when the record has one",
+  "An estimated download figure, inferred from ratings",
+  "The store rating",
   "New rows on the sheet you already keep",
 ];
 

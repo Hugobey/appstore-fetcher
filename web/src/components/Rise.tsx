@@ -36,6 +36,31 @@ const curves = {
     x: 236,
     y: 7,
   },
+  hala: {
+    d: "M2 48 C 46 47, 78 36, 112 30 C 148 23, 176 16, 206 11 C 222 8, 230 7, 236 6",
+    x: 236,
+    y: 6,
+  },
+  resolve: {
+    d: "M2 44 C 32 46, 58 34, 88 32 C 124 29, 150 20, 184 13 C 210 8, 226 7, 236 6",
+    x: 236,
+    y: 6,
+  },
+  journal: {
+    d: "M2 46 C 38 44, 64 40, 96 34 C 132 27, 164 18, 196 12 C 216 8, 228 7, 236 6",
+    x: 236,
+    y: 6,
+  },
+  tokens: {
+    d: "M2 40 C 28 42, 52 28, 84 26 C 118 24, 140 16, 176 12 C 204 9, 222 7, 236 6",
+    x: 236,
+    y: 6,
+  },
+  budget: {
+    d: "M2 46 C 40 44, 72 38, 104 30 C 140 21, 172 14, 204 10 C 220 8, 230 7, 236 6",
+    x: 236,
+    y: 6,
+  },
 } as const;
 
 export type RiseName = keyof typeof curves;
@@ -45,16 +70,17 @@ export function curveFor(name: string): RiseName | null {
 }
 
 /** An unlabeled climbing line. A picture, not a measured series. */
-export function Rise({ name }: { name: RiseName }) {
+export function Rise({ name, tone = "rise" }: { name: RiseName; tone?: "rise" | "burn" }) {
   const id = useId().replace(/:/g, "");
   const curve = curves[name];
+  const ink = tone === "burn" ? "#e7a08a" : "#8fd39a";
 
   return (
-    <svg className="rise" viewBox="-2 -4 244 64" aria-hidden="true">
+    <svg className={tone === "burn" ? "rise rise-burn" : "rise"} viewBox="-2 -4 244 64" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#8fd39a" stopOpacity="0.32" />
-          <stop offset="72%" stopColor="#8fd39a" stopOpacity="0" />
+          <stop offset="0%" stopColor={ink} stopOpacity="0.32" />
+          <stop offset="72%" stopColor={ink} stopOpacity="0" />
         </linearGradient>
       </defs>
       <path className="rise-fill" d={`${curve.d} L 240 56 L 0 56 Z`} fill={`url(#${id})`} />

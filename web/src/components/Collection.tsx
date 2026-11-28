@@ -94,7 +94,7 @@ export function Collection() {
         <header className="collection-head">
           <p className="kicker">The collection</p>
           <h2>Worth a look.</h2>
-          <p>Six from a run on {recorded}.</p>
+          <p>Six from the top range of a run on {recorded}.</p>
         </header>
         <div className="collection-viewport">
           <div className="collection-track" ref={trackRef}>
@@ -120,15 +120,16 @@ function GemCard({ gem }: { gem: Gem }) {
     <article className={`gem gem-${gem.layout} gem-from-${gem.from}`}>
       <Icon gem={gem} />
       {gem.layout === "place" ? <p className="place-xl">{gem.storefront}</p> : null}
-      {gem.layout === "signal" ? (
+      {gem.layout === "signal" && gem.signal ? (
         <p className="signal-xl">
           <SignalMark />
           {gem.signal}
         </p>
       ) : null}
+      {gem.layout === "score" ? <p className="score-xl">{gem.rating}</p> : null}
       <h3>{gem.name}</h3>
       <p className="gem-pub">{gem.publisher}</p>
-      {gem.layout === "feature" || gem.layout === "quiet" ? (
+      {(gem.layout === "feature" || gem.layout === "quiet") && gem.signal ? (
         <p className="signal-lg">
           <SignalMark />
           {gem.signal}
@@ -136,13 +137,27 @@ function GemCard({ gem }: { gem: Gem }) {
       ) : null}
       {gem.layout === "split" ? <p className="quiet-gap">{gem.versionNote}</p> : null}
       <div className="rise-block">
-        <p className="rise-figure">
-          <Chevron />
-          <span>
-            <small>Estimated</small>
-            {gem.mrr}
-          </span>
-        </p>
+        <div className="rise-figures">
+          <p className="rise-figure">
+            <Chevron />
+            <span>
+              <small>Estimated</small>
+              {gem.mrr}
+            </span>
+          </p>
+          <p className="rise-figure">
+            <span>
+              <small>Rating</small>
+              {gem.rating}
+            </span>
+          </p>
+          <p className="rise-figure rise-figure-wide">
+            <span>
+              <small>Estimated downloads</small>
+              {gem.downloads}
+            </span>
+          </p>
+        </div>
         {rise ? <Rise name={rise} /> : null}
       </div>
       <Facts gem={gem} />
@@ -217,18 +232,19 @@ function factsFor(gem: Gem): Fact[] {
       { label: "Updated", value: gem.updated },
     ];
   }
-  if (gem.layout === "editorial") {
-    return [
-      { label: "Category", value: gem.category },
-      signal,
-      { label: "Storefront", value: gem.storefront },
-      { label: "Ratings", value: ratings },
-    ];
-  }
-  return [
-    { label: "Category", value: gem.category },
-    { label: "Storefront", value: gem.storefront },
-    { label: "Ratings", value: gem.ratings },
-    { label: "Updated", value: gem.updated },
-  ];
+  const rows =
+    gem.layout === "editorial"
+      ? [
+          { label: "Category", value: gem.category },
+          signal,
+          { label: "Storefront", value: gem.storefront },
+          { label: "Ratings", value: ratings },
+        ]
+      : [
+          { label: "Category", value: gem.category },
+          { label: "Storefront", value: gem.storefront },
+          { label: "Ratings", value: ratings },
+          { label: "Updated", value: gem.updated },
+        ];
+  return rows.filter((fact) => fact.value);
 }

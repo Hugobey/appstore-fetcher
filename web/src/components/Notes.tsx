@@ -4,8 +4,9 @@ export function Notes() {
   return (
     <section id="notes" className="notes">
       <div>
-        <p className="kicker">Notes</p>
-        <h2>The short version.</h2>
+        <p className="kicker">Docs</p>
+        <h2>Documentation.</h2>
+        <p className="lede">Four commands, and what the figures mean.</p>
       </div>
       <div>
         <dl>
