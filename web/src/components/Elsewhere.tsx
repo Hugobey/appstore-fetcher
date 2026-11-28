@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
 import { gems } from "../content";
 import { Diamond } from "./Diamond";
+import { Rise } from "./Rise";
 
 const notes = [
   "Quick idea for you",
@@ -10,8 +12,12 @@ const notes = [
   "Just bumping this up",
 ];
 
+const laps = ["search", "again", "again", "again", "again", "again", "again", "again"];
+
+const years = ["2018", "2019", "2019", "2020", "2020", "2021", "2021", "2022"];
+
 export function Elsewhere() {
-  const fresh = gems.find((gem) => gem.id === "stitch") ?? gems[0];
+  const fresh = gems.slice(0, 4);
 
   return (
     <div id="elsewhere">
@@ -30,36 +36,56 @@ export function Elsewhere() {
         </div>
       </section>
 
-      <section className="else else-ai">
-        <div className="burn" aria-hidden="true">
-          {Array.from({ length: 28 }, (_, index) => (
-            <i key={index} style={{ animationDelay: `${(index % 7) * 0.18}s` }} />
-          ))}
-        </div>
-        <h2>Running in circles?</h2>
-      </section>
-
-      <section className="else else-db">
-        <div className="stale" aria-hidden="true">
-          {Array.from({ length: 9 }, (_, index) => (
-            <span key={index} />
-          ))}
-        </div>
-        <article className="fresh-find">
-          <img src={fresh.icon} alt="" width={512} height={512} />
-          <div>
-            <p>{fresh.name}</p>
-            <p>
-              {fresh.category} · {fresh.storefront}
-            </p>
+      <section className="else else-ai" aria-labelledby="circles-title">
+        <h2 id="circles-title">Running in circles?</h2>
+        <div className="orbit" aria-hidden="true">
+          <div className="orbit-ring">
+            {laps.map((word, index) => (
+              <span key={index} style={{ "--i": index } as CSSProperties}>
+                <b>{word}</b>
+              </span>
+            ))}
           </div>
-        </article>
-        <h2>Same old, same old.</h2>
+          <p className="orbit-core">tokens</p>
+        </div>
       </section>
 
-      <section className="bridge">
+      <section className="else else-db" aria-labelledby="stale-title">
+        <h2 id="stale-title">Same old, same old.</h2>
+        <div className="contrast">
+          <div className="stale" aria-hidden="true">
+            {years.map((year, index) => (
+              <p key={`${year}-${index}`}>
+                <span>{year}</span>
+                <i />
+                <i />
+              </p>
+            ))}
+          </div>
+          <div className="fresh-set">
+            {fresh.map((gem) => (
+              <article key={gem.id}>
+                <img src={gem.icon} alt="" width={512} height={512} />
+                <p>{gem.name}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="bridge" aria-labelledby="fresher-title">
+        <ul className="constellation" aria-hidden="true">
+          {gems.map((gem) => (
+            <li key={gem.id}>
+              <img src={gem.icon} alt="" width={512} height={512} />
+            </li>
+          ))}
+        </ul>
+        <div className="bridge-rise">
+          <Rise name="fresher" />
+        </div>
         <Diamond className="bridge-diamond" />
-        <h2>Something fresher?</h2>
+        <h2 id="fresher-title">Something fresher?</h2>
       </section>
     </div>
   );

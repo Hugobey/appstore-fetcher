@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef } from "react";
 import { gems, recorded, type Gem } from "../content";
 import { Diamond } from "./Diamond";
+import { Chevron, curveFor, Rise, SignalMark } from "./Rise";
 
 export function Collection() {
   const stageRef = useRef<HTMLElement>(null);
@@ -114,17 +115,36 @@ export function Collection() {
 }
 
 function GemCard({ gem }: { gem: Gem }) {
+  const rise = curveFor(gem.id);
   return (
     <article className={`gem gem-${gem.layout} gem-from-${gem.from}`}>
       <Icon gem={gem} />
       {gem.layout === "place" ? <p className="place-xl">{gem.storefront}</p> : null}
-      {gem.layout === "signal" ? <p className="signal-xl">{gem.signal}</p> : null}
+      {gem.layout === "signal" ? (
+        <p className="signal-xl">
+          <SignalMark />
+          {gem.signal}
+        </p>
+      ) : null}
       <h3>{gem.name}</h3>
       <p className="gem-pub">{gem.publisher}</p>
       {gem.layout === "feature" || gem.layout === "quiet" ? (
-        <p className="signal-lg">{gem.signal}</p>
+        <p className="signal-lg">
+          <SignalMark />
+          {gem.signal}
+        </p>
       ) : null}
       {gem.layout === "split" ? <p className="quiet-gap">{gem.versionNote}</p> : null}
+      <div className="rise-block">
+        <p className="rise-figure">
+          <Chevron />
+          <span>
+            <small>Estimated</small>
+            {gem.mrr}
+          </span>
+        </p>
+        {rise ? <Rise name={rise} /> : null}
+      </div>
       <Facts gem={gem} />
     </article>
   );
@@ -145,65 +165,70 @@ function Icon({ gem }: { gem: Gem }) {
 }
 
 function Facts({ gem }: { gem: Gem }) {
-  const items = factsFor(gem);
   return (
     <dl className="gem-facts">
-      {items.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
+      {factsFor(gem).map((fact) => (
+        <div key={fact.label} className={fact.tone ? `fact-${fact.tone}` : undefined}>
+          <dt>{fact.label}</dt>
+          <dd>
+            {fact.tone === "signal" ? <SignalMark /> : null}
+            {fact.value}
+          </dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function factsFor(gem: Gem): [string, string][] {
+type Fact = { label: string; value: string; tone?: "signal" };
+
+function factsFor(gem: Gem): Fact[] {
+  const ratings = gem.versionNote ?? gem.ratings;
+  const signal: Fact = { label: "Signal", value: gem.signal, tone: "signal" };
   if (gem.layout === "feature") {
     return [
-      ["Category", gem.category],
-      ["Storefront", gem.storefront],
-      ["Estimated", gem.mrr],
-      ["Ratings", gem.versionNote ?? gem.ratings],
+      { label: "Category", value: gem.category },
+      { label: "Storefront", value: gem.storefront },
+      { label: "Updated", value: gem.updated },
+      { label: "Ratings", value: ratings },
     ];
   }
   if (gem.layout === "quiet") {
     return [
-      ["Category", gem.category],
-      ["Storefront", gem.storefront],
-      ["Updated", gem.updated],
-      ["Ratings", gem.versionNote ?? gem.ratings],
+      { label: "Category", value: gem.category },
+      { label: "Storefront", value: gem.storefront },
+      { label: "Updated", value: gem.updated },
+      { label: "Ratings", value: ratings },
     ];
   }
   if (gem.layout === "place") {
     return [
-      ["Category", gem.category],
-      ["Signal", gem.signal],
-      ["Estimated", gem.mrr],
-      ["Ratings", gem.versionNote ?? gem.ratings],
+      { label: "Category", value: gem.category },
+      signal,
+      { label: "Updated", value: gem.updated },
+      { label: "Ratings", value: ratings },
     ];
   }
   if (gem.layout === "split") {
     return [
-      ["Category", gem.category],
-      ["Storefront", gem.storefront],
-      ["Estimated", gem.mrr],
-      ["Signal", gem.signal],
+      { label: "Category", value: gem.category },
+      { label: "Storefront", value: gem.storefront },
+      signal,
+      { label: "Updated", value: gem.updated },
     ];
   }
   if (gem.layout === "editorial") {
     return [
-      ["Category", gem.category],
-      ["Signal", gem.signal],
-      ["Estimated", gem.mrr],
-      ["Ratings", gem.versionNote ?? gem.ratings],
+      { label: "Category", value: gem.category },
+      signal,
+      { label: "Storefront", value: gem.storefront },
+      { label: "Ratings", value: ratings },
     ];
   }
   return [
-    ["Category", gem.category],
-    ["Storefront", gem.storefront],
-    ["Estimated", gem.mrr],
-    ["Ratings", gem.ratings],
-    ["Updated", gem.updated],
+    { label: "Category", value: gem.category },
+    { label: "Storefront", value: gem.storefront },
+    { label: "Ratings", value: gem.ratings },
+    { label: "Updated", value: gem.updated },
   ];
 }

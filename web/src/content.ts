@@ -142,3 +142,60 @@ export const beats: Beat[] = [
     lines: [`${spendback.category} · ${spendback.storefront}`, spendback.mrr],
   },
 ];
+
+export const notes = [
+  {
+    cmd: "./appscout",
+    text: "Starts a run.",
+  },
+  {
+    cmd: "./appscout --demo",
+    text: "Plays a cached sample for one category and writes a CSV. It stays offline.",
+  },
+  {
+    cmd: "./appscout send",
+    text: "Mail. It asks twice. A run never sends it.",
+  },
+  {
+    cmd: "./appscout --activate LICENSE_KEY",
+    text: "Binds the key to this machine. One machine.",
+  },
+] as const;
+
+export const noteLines = [
+  "New rows join the sheet. Existing rows stay.",
+  "A record can carry Launched Paywall, High-Velocity Indie, Sleeping Giant, or Early Traction. If none of them fit, that line stays empty.",
+  "An estimate is a range. A missing number stays missing.",
+  "The green line is a picture of the climb. It is not a measured series.",
+] as const;
+
+export const faqs = [
+  {
+    q: "What am I looking at?",
+    a: `Six public apps from a run on ${recorded}. The icons, names, and publishers are the store's.`,
+  },
+  {
+    q: "What does the month include?",
+    a: "Up to 1,000 matching app records. A signal when the record has one. An estimated range when it has one. New rows on the sheet you already keep.",
+  },
+  {
+    q: "How do I get access?",
+    a: "Use Get access. It opens a note to hello@helixgrowth.io.",
+  },
+  {
+    q: "Does a run send mail?",
+    a: "No. Mail is ./appscout send, and it asks twice.",
+  },
+  {
+    q: "What if a number is missing?",
+    a: "It stays missing. Monthly figures on this page are estimates.",
+  },
+  {
+    q: "What is the green line?",
+    a: "A picture of the climb. The range next to it is an estimate, not a measured series.",
+  },
+  {
+    q: "Can I look without a network?",
+    a: "./appscout --demo plays a cached sample and writes a CSV. It stays offline.",
+  },
+] as const;

@@ -4,8 +4,9 @@ import { Mark } from "./Mark";
 
 const links = [
   ["#collection", "Collection"],
-  ["#elsewhere", "Elsewhere"],
-  ["#command", "Command"],
+  ["#pricing", "Pricing"],
+  ["#notes", "Notes"],
+  ["#faq", "FAQ"],
 ] as const;
 
 export function Header() {
