@@ -44,8 +44,8 @@ export function Close() {
       </div>
       <div className="close-shade" />
       <div className="close-copy">
-        <h2 id="close-title">Leave the digging to us.</h2>
-        <p>Spend less time looking for opportunities. More time doing something with them.</p>
+        <h2 id="close-title">Focus on what matters.</h2>
+        <p>Spend less time looking for opportunities. More time working on projects.</p>
         <CopyCommand />
       </div>
     </section>

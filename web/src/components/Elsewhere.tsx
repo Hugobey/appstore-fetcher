@@ -11,16 +11,16 @@ export function Elsewhere() {
       <section className="else else-sources" aria-labelledby="sources-title">
         <div>
           <p className="kicker">Sources</p>
-          <h2 id="sources-title">Read it where it lives.</h2>
+          <h2 id="sources-title">Pulling from different places.</h2>
           <p className="lede">
             App Store, Google Play, and the developer's own site. Each run reads them again. An address
             has to be on the page now.
           </p>
-          <ul className="source-notes">
+          {/* <ul className="source-notes">
             <li>Placeholder addresses are dropped.</li>
             <li>No-reply addresses are dropped.</li>
             <li>An address you've set aside stays off the send.</li>
-          </ul>
+          </ul> */}
         </div>
         <div className="source-board">
           <ul className="source-nodes">
@@ -57,7 +57,7 @@ export function Elsewhere() {
         </div>
       </section>
 
-      <section className="else else-tokens" aria-labelledby="tokens-title">
+      {/* <section className="else else-tokens" aria-labelledby="tokens-title">
         <div>
           <p className="kicker">Claude</p>
           <h2 id="tokens-title">Running out of tokens?</h2>
@@ -85,7 +85,7 @@ export function Elsewhere() {
             </p>
           </div>
         </div>
-      </section>
+      </section> */}
 
       <section className="else else-reply" aria-labelledby="reply-title">
         <div>
