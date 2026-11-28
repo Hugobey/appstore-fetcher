@@ -1,4 +1,4 @@
-import { accessHref, accessMail } from "./content";
+import { accessHref, accessMail, recorded } from "./content";
 import { Close } from "./components/Close";
 import { Collection } from "./components/Collection";
 import { Command } from "./components/Command";
@@ -29,8 +29,8 @@ export default function App() {
           <span>MobileGems</span>
         </a>
         <p>
-          Names and figures on this page are a sample collection, not live finds. In the terminal,
-          the command is <code>./appscout</code>.
+          Six apps from a run on {recorded}. Monthly figures are estimates. The command is{" "}
+          <code>./appscout</code>.
         </p>
         <a className="quiet" href={accessHref}>
           {accessMail}

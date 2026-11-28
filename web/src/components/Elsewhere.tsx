@@ -1,104 +1,66 @@
-import { useEffect, useRef, useState } from "react";
-import { Mark } from "./Mark";
+import { gems } from "../content";
+import { Diamond } from "./Diamond";
 
-const tired = ["Aperture", "Northwind", "Parcel", "Halcyon"];
+const notes = [
+  "Quick idea for you",
+  "Loved the post. Got a minute?",
+  "Following up on my last note",
+  "Circling back",
+  "Any thoughts on this?",
+  "Just bumping this up",
+];
 
 export function Elsewhere() {
+  const fresh = gems.find((gem) => gem.id === "stitch") ?? gems[0];
+
   return (
     <div id="elsewhere">
       <section className="else else-in">
-        <div>
-          <p className="kicker">01</p>
-          <h2>Your prospects aren't on LinkedIn to hear from you.</h2>
-          <p className="lede">
-            They're mid-scroll. Your note is one more interruption, written like every other note.
-          </p>
+        <h2>Still digging?</h2>
+        <div className="feed-roll" aria-hidden="true">
+          <div className="feed-track">
+            {[0, 1].map((copy) => (
+              <ul className="feed" key={copy}>
+                {notes.map((note) => (
+                  <li key={`${copy}-${note}`}>{note}</li>
+                ))}
+              </ul>
+            ))}
+          </div>
         </div>
-        <ul className="feed" aria-hidden="true">
-          <li>Quick idea for you</li>
-          <li>Loved the post. Got a minute?</li>
-          <li>Following up on my last note</li>
-        </ul>
       </section>
 
       <section className="else else-ai">
-        <TokenMeter />
-        <div>
-          <p className="kicker">02</p>
-          <h2>How many tokens did that research cost you?</h2>
-          <p className="lede">
-            You wait. You check. Half of it doesn't hold. The bill still does.
-          </p>
+        <div className="burn" aria-hidden="true">
+          {Array.from({ length: 28 }, (_, index) => (
+            <i key={index} style={{ animationDelay: `${(index % 7) * 0.18}s` }} />
+          ))}
         </div>
+        <h2>Running in circles?</h2>
       </section>
 
       <section className="else else-db">
-        <div className="name-field" aria-hidden="true">
-          {Array.from({ length: 10 }, (_, index) => (
-            <p key={index}>{tired.join("  ·  ")}</p>
+        <div className="stale" aria-hidden="true">
+          {Array.from({ length: 9 }, (_, index) => (
+            <span key={index} />
           ))}
         </div>
-        <div className="else-db-copy">
-          <p className="kicker">03</p>
-          <h2>Same database. Same old names.</h2>
-          <p className="lede">Static rows. Recycled opportunities. Everyone in the room already has the list.</p>
-          <p className="gem-note">A picture of a tired list. Not our collection.</p>
-        </div>
+        <article className="fresh-find">
+          <img src={fresh.icon} alt="" width={512} height={512} />
+          <div>
+            <p>{fresh.name}</p>
+            <p>
+              {fresh.category} · {fresh.storefront}
+            </p>
+          </div>
+        </article>
+        <h2>Same old, same old.</h2>
       </section>
 
       <section className="bridge">
-        <Mark />
-        <h2>Maybe it's time to dig somewhere else.</h2>
+        <Diamond className="bridge-diamond" />
+        <h2>Something fresher?</h2>
       </section>
     </div>
-  );
-}
-
-function TokenMeter() {
-  const ref = useRef<HTMLElement>(null);
-  const [count, setCount] = useState(0);
-  const target = 184392;
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    let frame = 0;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-    const run = () => {
-      if (reduce.matches) {
-        setCount(target);
-        return;
-      }
-      const start = performance.now();
-      const tick = (now: number) => {
-        const t = Math.min(1, (now - start) / 1700);
-        const eased = 1 - (1 - t) ** 3;
-        setCount(Math.round(target * eased));
-        if (t < 1) frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
-    };
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        run();
-        io.disconnect();
-      },
-      { threshold: 0.45 },
-    );
-    io.observe(node);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  return (
-    <figure className="meter" ref={ref}>
-      <p className="meter-count">{count.toLocaleString("en-US")}</p>
-      <figcaption>Fictional token count. Not a bill.</figcaption>
-    </figure>
   );
 }

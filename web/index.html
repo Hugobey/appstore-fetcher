@@ -3,13 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>MobileGems — You know what you're looking for</title>
-    <meta
-      name="description"
-      content="A fresh collection of growing mobile apps and opportunities worth a closer look."
-    />
+    <title>MobileGems — Finding new gems shouldn't feel this hard</title>
+    <meta name="description" content="There's a better way to find what's growing." />
     <meta name="theme-color" content="#070809" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      try {
+        var reduce =
+          matchMedia("(prefers-reduced-motion: reduce)").matches ||
+          matchMedia("(max-width: 860px)").matches;
+        document.documentElement.dataset.motion = reduce ? "off" : "on";
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

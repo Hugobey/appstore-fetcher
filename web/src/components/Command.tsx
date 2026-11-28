@@ -21,18 +21,18 @@ export function Command() {
           if (cancelled) return;
           visible = 0;
           setShown(0);
-          timer = window.setTimeout(step, 640);
-        }, 3200);
+          timer = window.setTimeout(step, 700);
+        }, 2800);
         return;
       }
       visible += 1;
       setShown(visible);
       const beat = beats[visible - 1];
-      const wait = beat.kind === "find" ? 780 : beat.kind === "done" ? 3200 : 420;
+      const wait = beat.kind === "find" ? 900 : beat.kind === "scan" ? 1100 : 520;
       timer = window.setTimeout(step, wait);
     };
 
-    timer = window.setTimeout(step, 700);
+    timer = window.setTimeout(step, 600);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -48,20 +48,16 @@ export function Command() {
     <section id="command" className="command">
       <div className="command-copy">
         <p className="kicker">The entrance</p>
-        <h2>One command. A fresh batch.</h2>
-        <p className="lede">
-          You say what you're after. The interesting ones come back in a shape you can use.
-        </p>
-        <p className="fine">
-          The command is <code>./appscout</code>. A dry run, <code>./appscout --demo</code>, plays a
-          cached sample and writes a CSV. It stays offline. Mail is a different command,{" "}
-          <code>./appscout send</code>, and it asks twice.
-        </p>
+        <h2>
+          One little command.
+          <br />
+          A few interesting finds.
+        </h2>
       </div>
       <div className="term-shell">
         <div className="term-bar">
           <span>appscout</span>
-          <span>Sample run</span>
+          <span />
         </div>
         <div className="term" ref={logRef} aria-hidden="true">
           {beats.slice(0, shown).map((beat, index) => (
@@ -70,9 +66,16 @@ export function Command() {
           <span className="caret" />
         </div>
         <div className="sr-only">
-          {beats.map((beat, index) => (
-            <BeatView key={index} beat={beat} />
-          ))}
+          <p>./appscout</p>
+          {beats
+            .filter((beat) => beat.kind === "find")
+            .map((beat) =>
+              beat.kind === "find" ? (
+                <p key={beat.title}>
+                  {beat.title}. {beat.lines.join(". ")}.
+                </p>
+              ) : null,
+            )}
         </div>
       </div>
     </section>
@@ -83,14 +86,14 @@ function BeatView({ beat }: { beat: Beat }) {
   if (beat.kind === "cmd") {
     return <p className="term-cmd">$ {beat.text}</p>;
   }
-  if (beat.kind === "ask") {
-    return <p className="term-ask">{beat.text}</p>;
-  }
-  if (beat.kind === "pick") {
-    return <p className="term-pick">› {beat.text}</p>;
-  }
-  if (beat.kind === "done") {
-    return <p className="term-done">{beat.text}</p>;
+  if (beat.kind === "scan") {
+    return (
+      <p className="term-scan">
+        <i />
+        <i />
+        <i />
+      </p>
+    );
   }
   return (
     <div className="term-find">

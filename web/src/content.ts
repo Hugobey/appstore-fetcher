@@ -1,170 +1,144 @@
-/** Sample collection for the marketing page. These are not live discoveries. */
+/** Public fields from the 20 Nov 2026 run. Emails and private notes stay out. */
 
 export const accessMail = "hello@helixgrowth.io";
 
 export const accessHref =
   "mailto:hello@helixgrowth.io?subject=MobileGems&body=What%20I%20want%20found%3A%0A";
 
+export const recorded = "20 Nov 2026";
+
+export type GemLayout = "feature" | "quiet" | "place" | "split" | "editorial" | "signal";
+
 export type Gem = {
   id: string;
   name: string;
-  letter: string;
+  publisher: string;
   category: string;
-  platform: "iOS" | "Android";
   storefront: string;
   mrr: string;
   signal: string;
   ratings: string;
-  recent: string;
-  age: string;
+  /** Set only when every stored rating sits on a version released within 30 days. */
+  versionNote: string | null;
   updated: string;
-  reach: string;
-  draw: number[];
-  layout: "portrait" | "wide" | "paywall" | "giant" | "quiet";
+  icon: string;
+  layout: GemLayout;
+  from: "left" | "right" | "up";
 };
 
 export const gems: Gem[] = [
   {
-    id: "northroom",
-    name: "Northroom",
-    letter: "N",
+    id: "buffro",
+    name: "Buffro: Ranked Workout Tracker",
+    publisher: "PT DUO DIGITAL INTERNASIONAL",
     category: "Health & Fitness",
-    platform: "iOS",
-    storefront: "US",
-    mrr: "< $5k MRR",
-    signal: "High-velocity indie",
-    ratings: "140",
-    recent: "86",
-    age: "11 months",
-    updated: "14 days ago",
-    reach: "No public email",
-    draw: [12, 18, 16, 28, 34, 41, 58, 86],
-    layout: "portrait",
-  },
-  {
-    id: "halden",
-    name: "Halden",
-    letter: "H",
-    category: "Health & Fitness",
-    platform: "iOS",
-    storefront: "US",
-    mrr: "< $5k MRR",
-    signal: "Early traction",
-    ratings: "40",
-    recent: "22",
-    age: "7 months",
-    updated: "21 days ago",
-    reach: "Founder, on the site",
-    draw: [4, 6, 6, 9, 11, 14, 18, 22],
-    layout: "wide",
-  },
-  {
-    id: "veldt",
-    name: "Veldt",
-    letter: "V",
-    category: "Health & Fitness",
-    platform: "iOS",
-    storefront: "UK",
-    mrr: "$5k - $10k MRR",
-    signal: "Launched paywall",
-    ratings: "210",
-    recent: "40",
-    age: "14 months",
-    updated: "21 days ago",
-    reach: "Founder, on the site",
-    draw: [8, 10, 11, 12, 14, 16, 38, 40],
-    layout: "paywall",
-  },
-  {
-    id: "milkglass",
-    name: "Milkglass",
-    letter: "M",
-    category: "Health & Fitness",
-    platform: "Android",
-    storefront: "US",
+    storefront: "United States",
     mrr: "$10k - $50k MRR",
-    signal: "Sleeping giant",
-    ratings: "2,400",
-    recent: "18",
-    age: "4 years",
-    updated: "This month",
-    reach: "Support address only",
-    draw: [20, 22, 21, 22, 23, 22, 24, 46],
-    layout: "giant",
+    signal: "High-Velocity Indie",
+    ratings: "290",
+    versionNote: "290 on this version",
+    updated: "19 Nov 2026",
+    icon: "/icons/buffro.jpg",
+    layout: "feature",
+    from: "left",
   },
   {
-    id: "scrip",
-    name: "Scrip",
-    letter: "S",
-    category: "Lifestyle",
-    platform: "Android",
-    storefront: "CA",
+    id: "stitch",
+    name: "stitch: mini-vlog journal",
+    publisher: "Viva Interactive Inc.",
+    category: "Photo & Video",
+    storefront: "United States",
     mrr: "< $5k MRR",
-    signal: "Early traction",
-    ratings: "28",
-    recent: "11",
-    age: "5 months",
-    updated: "9 days ago",
-    reach: "No public email",
-    draw: [3, 4, 4, 6, 7, 8, 9, 11],
+    signal: "High-Velocity Indie",
+    ratings: "59",
+    versionNote: "59 on this version",
+    updated: "17 Nov 2026",
+    icon: "/icons/stitch.jpg",
     layout: "quiet",
+    from: "up",
+  },
+  {
+    id: "somnr",
+    name: "Somnr: Sleepmaxxing",
+    publisher: "Kaml Abdel-Kader",
+    category: "Health & Fitness",
+    storefront: "United Kingdom",
+    mrr: "< $5k MRR",
+    signal: "High-Velocity Indie",
+    ratings: "120",
+    versionNote: "120 on this version",
+    updated: "14 Nov 2026",
+    icon: "/icons/somnr.jpg",
+    layout: "place",
+    from: "right",
+  },
+  {
+    id: "spendback",
+    name: "Spendback: Expense Tracker",
+    publisher: "SCRAMBLY SRL",
+    category: "Finance",
+    storefront: "United States",
+    mrr: "$10k - $50k MRR",
+    signal: "High-Velocity Indie",
+    ratings: "443",
+    versionNote: "443 on this version",
+    updated: "20 Nov 2026",
+    icon: "/icons/spendback.jpg",
+    layout: "split",
+    from: "left",
+  },
+  {
+    id: "verbi",
+    name: "Verbi: Speak a New Language",
+    publisher: "ACADIA LABS INC.",
+    category: "Education",
+    storefront: "United States",
+    mrr: "$10k - $50k MRR",
+    signal: "High-Velocity Indie",
+    ratings: "406",
+    versionNote: "406 on this version",
+    updated: "17 Nov 2026",
+    icon: "/icons/verbi.jpg",
+    layout: "editorial",
+    from: "right",
+  },
+  {
+    id: "madfluent",
+    name: "Mad Fluent - AI Language Tutor",
+    publisher: "Northernlight Services LLP",
+    category: "Education",
+    storefront: "United States",
+    mrr: "< $5k MRR",
+    signal: "Early Traction",
+    ratings: "123",
+    versionNote: null,
+    updated: "10 Oct 2026",
+    icon: "/icons/madfluent.jpg",
+    layout: "signal",
+    from: "up",
   },
 ];
 
 export type Beat =
   | { kind: "cmd"; text: string }
-  | { kind: "ask"; text: string }
-  | { kind: "pick"; text: string }
-  | { kind: "find"; title: string; lines: string[] }
-  | { kind: "done"; text: string };
+  | { kind: "scan" }
+  | { kind: "find"; title: string; lines: string[] };
 
-/** A replay of one real `./appscout` walk. The finds are the sample, not a live batch. */
+const buffro = gems[0];
+const spendback = gems[3];
+
+/** A glimpse of one real command and two finds. Not the full walk. */
 export const beats: Beat[] = [
   { kind: "cmd", text: "./appscout" },
-  { kind: "ask", text: "What best describes you?" },
-  { kind: "pick", text: "Growth Consultant / Agency" },
-  { kind: "ask", text: "App Pricing Model" },
-  { kind: "pick", text: "Free + In-App Purchases / Subscriptions" },
-  { kind: "ask", text: "Select Target Category" },
-  { kind: "pick", text: "Health & Fitness" },
-  { kind: "ask", text: "MRR Ranges" },
-  { kind: "pick", text: "< $5k MRR" },
-  { kind: "ask", text: "Which ICP are you targeting?" },
-  { kind: "pick", text: "Solo developer" },
-  { kind: "ask", text: "What is the minimum number of ratings an app can have?" },
-  { kind: "pick", text: "10" },
-  { kind: "ask", text: "What is the maximum number of ratings an app can have?" },
-  { kind: "pick", text: "250" },
-  { kind: "ask", text: "How old can the app be?" },
-  { kind: "pick", text: "Less than 1 year" },
-  { kind: "ask", text: "How recently must the app have been updated?" },
-  { kind: "pick", text: "Within 60 days" },
-  { kind: "ask", text: "Configuration" },
-  { kind: "pick", text: "Start scraping" },
+  { kind: "scan" },
   {
     kind: "find",
-    title: "1. Northroom",
-    lines: [
-      "Health & Fitness · iOS",
-      "Ratings: 140",
-      "Last update: 14 days ago",
-      "Estimated MRR: < $5k MRR",
-      "Buy signal: High-Velocity Indie",
-    ],
+    title: buffro.name,
+    lines: [`${buffro.category} · ${buffro.storefront}`, buffro.signal],
   },
   {
     kind: "find",
-    title: "2. Halden",
-    lines: [
-      "Health & Fitness · iOS",
-      "Ratings: 40",
-      "Last update: 21 days ago",
-      "Estimated MRR: < $5k MRR",
-      "Buy signal: Early Traction",
-    ],
-  },
-  {
-    kind: "done",
-    text: "New rows joined the sheet. Existing rows stayed. Nothing was mailed.",
+    title: spendback.name,
+    lines: [`${spendback.category} · ${spendback.storefront}`, spendback.mrr],
   },
 ];
