@@ -1,178 +1,170 @@
-/** Invented sample tape for the marketing page. These are not scraped leads. */
-
-export type Desk = "invest" | "reach";
-
-export type Lead = {
-  id: string;
-  name: string;
-  desk: Desk;
-  category: string;
-  platform: "iOS" | "Android";
-  signal: string;
-  tell: string;
-  specs: { label: string; value: string }[];
-  note: string;
-};
+/** Sample collection for the marketing page. These are not live discoveries. */
 
 export const accessMail = "hello@helixgrowth.io";
 
 export const accessHref =
-  "mailto:hello@helixgrowth.io?subject=Appscout&body=Desk%3A%20fund%2C%20angel%2C%20or%20agency%0A%0AWhat%20I%20want%20found%3A%0A";
+  "mailto:hello@helixgrowth.io?subject=MobileGems&body=What%20I%20want%20found%3A%0A";
 
-export const leads: Lead[] = [
+export type Gem = {
+  id: string;
+  name: string;
+  letter: string;
+  category: string;
+  platform: "iOS" | "Android";
+  storefront: string;
+  mrr: string;
+  signal: string;
+  ratings: string;
+  recent: string;
+  age: string;
+  updated: string;
+  reach: string;
+  draw: number[];
+  layout: "portrait" | "wide" | "paywall" | "giant" | "quiet";
+};
+
+export const gems: Gem[] = [
   {
     id: "northroom",
     name: "Northroom",
-    desk: "invest",
-    category: "Health & fitness",
+    letter: "N",
+    category: "Health & Fitness",
     platform: "iOS",
+    storefront: "US",
+    mrr: "< $5k MRR",
     signal: "High-velocity indie",
-    tell: "86 / 30d",
-    specs: [
-      { label: "Platform", value: "iOS" },
-      { label: "Category", value: "Health & fitness" },
-      { label: "Released", value: "11 months ago" },
-      { label: "Ratings, 30 days", value: "86" },
-      { label: "Developer", value: "Solo" },
-      { label: "Reach", value: "No public email" },
-    ],
-    note: "Rating velocity is high for an app this young, and the developer still reads as one person. Installs were not in the source, so they stay unknown.",
+    ratings: "140",
+    recent: "86",
+    age: "11 months",
+    updated: "14 days ago",
+    reach: "No public email",
+    draw: [12, 18, 16, 28, 34, 41, 58, 86],
+    layout: "portrait",
+  },
+  {
+    id: "halden",
+    name: "Halden",
+    letter: "H",
+    category: "Health & Fitness",
+    platform: "iOS",
+    storefront: "US",
+    mrr: "< $5k MRR",
+    signal: "Early traction",
+    ratings: "40",
+    recent: "22",
+    age: "7 months",
+    updated: "21 days ago",
+    reach: "Founder, on the site",
+    draw: [4, 6, 6, 9, 11, 14, 18, 22],
+    layout: "wide",
   },
   {
     id: "veldt",
     name: "Veldt",
-    desk: "invest",
-    category: "Training",
+    letter: "V",
+    category: "Health & Fitness",
     platform: "iOS",
+    storefront: "UK",
+    mrr: "$5k - $10k MRR",
     signal: "Launched paywall",
-    tell: "Paywall",
-    specs: [
-      { label: "Platform", value: "iOS" },
-      { label: "Category", value: "Training" },
-      { label: "Latest version", value: "3 weeks ago" },
-      { label: "Ratings, 30 days", value: "40" },
-      { label: "Developer", value: "Startup" },
-      { label: "Reach", value: "Founder email on the site" },
-    ],
-    note: "A recent version turned on an in-app purchase, and new ratings are running ahead of the app’s age. The founder label comes from language on the site, not from a guessed address.",
+    ratings: "210",
+    recent: "40",
+    age: "14 months",
+    updated: "21 days ago",
+    reach: "Founder, on the site",
+    draw: [8, 10, 11, 12, 14, 16, 38, 40],
+    layout: "paywall",
   },
   {
     id: "milkglass",
     name: "Milkglass",
-    desk: "invest",
-    category: "Health & fitness",
+    letter: "M",
+    category: "Health & Fitness",
     platform: "Android",
+    storefront: "US",
+    mrr: "$10k - $50k MRR",
     signal: "Sleeping giant",
-    tell: "Updated",
-    specs: [
-      { label: "Platform", value: "Android" },
-      { label: "Category", value: "Health & fitness" },
-      { label: "Released", value: "4 years ago" },
-      { label: "Last update", value: "This month" },
-      { label: "Developer", value: "Scaleup traction" },
-      { label: "Reach", value: "Support address only" },
-    ],
-    note: "An older app with a large rating base, no paywall, and an update inside the last month. That shape is a sleeping giant, not a new launch.",
-  },
-  {
-    id: "cinderlog",
-    name: "Cinderlog",
-    desk: "reach",
-    category: "Journaling",
-    platform: "iOS",
-    signal: "Early traction",
-    tell: "22 / 30d",
-    specs: [
-      { label: "Platform", value: "iOS" },
-      { label: "Category", value: "Journaling" },
-      { label: "Released", value: "7 months ago" },
-      { label: "Ratings, 30 days", value: "22" },
-      { label: "Developer", value: "Solo" },
-      { label: "Reach", value: "Founder email on the contact page" },
-    ],
-    note: "Early traction. The mailbox sits next to founder language, so it is labeled founder. A first name alone would not have been enough.",
-  },
-  {
-    id: "orrery",
-    name: "Orrery",
-    desk: "reach",
-    category: "Habits",
-    platform: "iOS",
-    signal: "Early traction",
-    tell: "support@",
-    specs: [
-      { label: "Platform", value: "iOS" },
-      { label: "Category", value: "Habits" },
-      { label: "Released", value: "9 months ago" },
-      { label: "Ratings, 30 days", value: "14" },
-      { label: "Developer", value: "Solo" },
-      { label: "Reach", value: "Support email" },
-    ],
-    note: "The only public address is a support mailbox. It stays labeled support. It is still a person you can write, and it is not dressed up as a founder.",
+    ratings: "2,400",
+    recent: "18",
+    age: "4 years",
+    updated: "This month",
+    reach: "Support address only",
+    draw: [20, 22, 21, 22, 23, 22, 24, 46],
+    layout: "giant",
   },
   {
     id: "scrip",
     name: "Scrip",
-    desk: "reach",
-    category: "Reading",
+    letter: "S",
+    category: "Lifestyle",
     platform: "Android",
+    storefront: "CA",
+    mrr: "< $5k MRR",
     signal: "Early traction",
-    tell: "No email",
-    specs: [
-      { label: "Platform", value: "Android" },
-      { label: "Category", value: "Reading" },
-      { label: "Released", value: "5 months ago" },
-      { label: "Ratings, 30 days", value: "11" },
-      { label: "Developer", value: "Solo" },
-      { label: "Reach", value: "Missing email" },
+    ratings: "28",
+    recent: "11",
+    age: "5 months",
+    updated: "9 days ago",
+    reach: "No public email",
+    draw: [3, 4, 4, 6, 7, 8, 9, 11],
+    layout: "quiet",
+  },
+];
+
+export type Beat =
+  | { kind: "cmd"; text: string }
+  | { kind: "ask"; text: string }
+  | { kind: "pick"; text: string }
+  | { kind: "find"; title: string; lines: string[] }
+  | { kind: "done"; text: string };
+
+/** A replay of one real `./appscout` walk. The finds are the sample, not a live batch. */
+export const beats: Beat[] = [
+  { kind: "cmd", text: "./appscout" },
+  { kind: "ask", text: "What best describes you?" },
+  { kind: "pick", text: "Growth Consultant / Agency" },
+  { kind: "ask", text: "App Pricing Model" },
+  { kind: "pick", text: "Free + In-App Purchases / Subscriptions" },
+  { kind: "ask", text: "Select Target Category" },
+  { kind: "pick", text: "Health & Fitness" },
+  { kind: "ask", text: "MRR Ranges" },
+  { kind: "pick", text: "< $5k MRR" },
+  { kind: "ask", text: "Which ICP are you targeting?" },
+  { kind: "pick", text: "Solo developer" },
+  { kind: "ask", text: "What is the minimum number of ratings an app can have?" },
+  { kind: "pick", text: "10" },
+  { kind: "ask", text: "What is the maximum number of ratings an app can have?" },
+  { kind: "pick", text: "250" },
+  { kind: "ask", text: "How old can the app be?" },
+  { kind: "pick", text: "Less than 1 year" },
+  { kind: "ask", text: "How recently must the app have been updated?" },
+  { kind: "pick", text: "Within 60 days" },
+  { kind: "ask", text: "Configuration" },
+  { kind: "pick", text: "Start scraping" },
+  {
+    kind: "find",
+    title: "1. Northroom",
+    lines: [
+      "Health & Fitness · iOS",
+      "Ratings: 140",
+      "Last update: 14 days ago",
+      "Estimated MRR: < $5k MRR",
+      "Buy signal: High-Velocity Indie",
     ],
-    note: "Early traction, and the site offered no address worth keeping. The gap stays visible. The run does not invent one.",
-  },
-];
-
-export const facts: { label: string; body: string }[] = [
-  {
-    label: "Stores",
-    body: "It searches the App Store and Google Play for the categories you name.",
   },
   {
-    label: "Fit",
-    body: "You ask for a solo developer, a startup, a scaleup, or an agency. A lead that cannot be classified is kept. The largest publishers are always left out.",
+    kind: "find",
+    title: "2. Halden",
+    lines: [
+      "Health & Fitness · iOS",
+      "Ratings: 40",
+      "Last update: 21 days ago",
+      "Estimated MRR: < $5k MRR",
+      "Buy signal: Early Traction",
+    ],
   },
   {
-    label: "Signal",
-    body: "When the record supports it, the run names one: early traction, high-velocity indie, a paywall just launched, or a sleeping giant. A missing number stays missing.",
-  },
-  {
-    label: "Reach",
-    body: "An email is kept only when it is on the developer’s site: a mailto, visible text, or an obfuscated address. Noreply is dropped. Founder requires founder or CEO language next to the mailbox.",
-  },
-  {
-    label: "Sheet",
-    body: "Apps already in your sheet are skipped. New rows are appended. Existing rows are not overwritten or deleted.",
-  },
-  {
-    label: "Mail",
-    body: "A scrape never sends email. Sending is a second command, and it asks you twice before anything goes out. An address that asked to stop is not written to.",
-  },
-];
-
-export const desks: {
-  id: Desk;
-  kicker: string;
-  title: string;
-  body: string;
-}[] = [
-  {
-    id: "invest",
-    kicker: "Angels and funds",
-    title: "You want the company while it is still early.",
-    body: "The run watches rating velocity, a young release, a paywall on a recent version, and older apps that updated after a long quiet stretch. You are looking at a company, not a logo on the chart.",
-  },
-  {
-    id: "reach",
-    kicker: "Agencies",
-    title: "You want a person you can write this week.",
-    body: "The same list, read as outbound. A solo developer in early traction. A startup that just shipped a paywall. You approve the rows. Nothing is mailed until you say send.",
+    kind: "done",
+    text: "New rows joined the sheet. Existing rows stayed. Nothing was mailed.",
   },
 ];

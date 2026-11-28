@@ -4,14 +4,10 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: "#F6F3EC",
-        ink: "#1A1714",
-        stone: "#5E574F",
-        gold: "#C6A15A",
-        goldink: "#7A5620",
-        bright: "#E4C27A",
-        instrument: "#161311",
-        band: "#E8E2D6",
+        night: "#070809",
+        paper: "#eceae6",
+        mist: "#a39e96",
+        ice: "#9bb8c9",
       },
       fontFamily: {
         sans: ['"Inter Variable"', "Inter", "system-ui", "sans-serif"],

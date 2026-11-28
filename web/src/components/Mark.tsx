@@ -1,9 +1,15 @@
-export function Mark({ className = "h-5 w-7" }: { className?: string }) {
+export function Mark({ className = "mark" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 24" className={className} aria-hidden="true">
-      <path fill="#8C6A32" d="M3.2 14.4 8 5.6h16l4.8 8.8-3.6 4.8H6.8L3.2 14.4Z" />
-      <path fill="#E8C97A" d="M8 5.6h16l-3.4 6H11.4L8 5.6Z" />
-      <path fill="#C6A15A" d="M6.4 15.2 11.4 11.6h9.2l5 3.6-2.4 3.6H8.8L6.4 15.2Z" />
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        d="M16 2.8 28.2 13.4 16 29.2 3.8 13.4Z"
+      />
+      <path fill="currentColor" opacity="0.9" d="M16 2.8 20.6 13.4 16 29.2 11.4 13.4Z" />
+      <path fill="#9bb8c9" opacity="0.55" d="M3.8 13.4h24.4L16 2.8 3.8 13.4Z" />
+      <path fill="none" stroke="currentColor" strokeWidth="0.8" opacity="0.7" d="M3.8 13.4h24.4" />
     </svg>
   );
 }
