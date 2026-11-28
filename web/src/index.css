@@ -177,8 +177,10 @@ code {
   color: var(--paper);
 }
 
-.header-access {
+.header-access,
+.site-header .copy-cmd {
   justify-self: end;
+  grid-area: access;
 }
 
 .cta {
@@ -272,8 +274,51 @@ code {
   color: var(--paper);
 }
 
-.hero-copy .cta {
+.hero-copy .copy-cmd {
   margin-top: 1.6rem;
+}
+
+.copy-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--night);
+  padding: 0.78rem 0.85rem 0.78rem 1.05rem;
+  cursor: pointer;
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+.copy-cmd:hover {
+  background: #fff;
+}
+
+.copy-prompt {
+  color: rgba(7, 8, 9, 0.42);
+}
+
+.copy-text {
+  letter-spacing: -0.01em;
+}
+
+.copy-mark {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+}
+
+.copy-cmd-compact {
+  padding: 0.46rem 0.55rem 0.46rem 0.72rem;
+  font-size: 0.78rem;
+}
+
+.copy-cmd-compact .copy-mark {
+  width: 0.85rem;
+  height: 0.85rem;
 }
 
 .hero-diamond {
@@ -1405,7 +1450,7 @@ html[data-motion="on"] .source-drop li:nth-child(3) {
   color: var(--paper);
 }
 
-.plan .cta {
+.plan .copy-cmd {
   margin-top: 1.5rem;
 }
 
@@ -1523,7 +1568,7 @@ html[data-motion="on"] .source-drop li:nth-child(3) {
   color: var(--paper);
 }
 
-.close-copy .cta {
+.close-copy .copy-cmd {
   margin-top: 1.6rem;
 }
 

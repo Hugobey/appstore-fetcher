@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { accessHref } from "../content";
 import { onSameOriginClick, usePath } from "../route";
+import { CopyCommand } from "./CopyCommand";
 import { Mark } from "./Mark";
 
 const links = [
@@ -36,9 +36,7 @@ export function Header() {
           );
         })}
       </nav>
-      <a className="header-access" href={accessHref}>
-        Get access <span aria-hidden="true">→</span>
-      </a>
+      <CopyCommand compact />
     </header>
   );
 }

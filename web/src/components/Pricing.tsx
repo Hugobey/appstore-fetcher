@@ -1,4 +1,4 @@
-import { accessHref } from "../content";
+import { CopyCommand } from "./CopyCommand";
 
 const included = [
   "Up to 1,000 matching app records a month",
@@ -65,9 +65,7 @@ export function Pricing() {
               <li key={item}>{item}</li>
             ))}
           </ul>
-          <a className="cta" href={accessHref}>
-            Get access <span aria-hidden="true">→</span>
-          </a>
+          <CopyCommand />
         </article>
       </div>
       <div className="compare">

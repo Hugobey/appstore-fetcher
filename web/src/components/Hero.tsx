@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { accessHref } from "../content";
+import { CopyCommand } from "./CopyCommand";
 import { Diamond } from "./Diamond";
 
 export function Hero() {
@@ -44,9 +44,7 @@ export function Hero() {
           <span>shouldn't feel this hard.</span>
         </h1>
         <p>There's a better way to find what's growing.</p>
-        <a className="cta" href={accessHref}>
-          Get access <span aria-hidden="true">→</span>
-        </a>
+        <CopyCommand />
       </div>
     </section>
   );

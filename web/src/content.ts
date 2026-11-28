@@ -2,6 +2,8 @@
 
 export const accessMail = "hello@helixgrowth.io";
 
+export const startCommand = "./appscout";
+
 export const accessHref =
   "mailto:hello@helixgrowth.io?subject=MobileGems&body=What%20I%20want%20found%3A%0A";
 
@@ -207,8 +209,8 @@ export const faqs = [
     a: "Up to 1,000 matching app records. A signal when the record has one. An estimated range when it has one. An estimated download figure, inferred from ratings. The store rating. A score out of 100. New rows on the sheet you already keep.",
   },
   {
-    q: "How do I get access?",
-    a: "Use Get access. It opens a note to hello@helixgrowth.io.",
+    q: "How do I start?",
+    a: "Copy ./appscout and run it. It starts a run. The address on the page is hello@helixgrowth.io.",
   },
   {
     q: "Does a run send mail?",

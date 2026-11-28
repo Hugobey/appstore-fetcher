@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { accessHref } from "../content";
+import { CopyCommand } from "./CopyCommand";
 
 export function Close() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -46,9 +46,7 @@ export function Close() {
       <div className="close-copy">
         <h2 id="close-title">Leave the digging to us.</h2>
         <p>Spend less time looking for opportunities. More time doing something with them.</p>
-        <a className="cta" href={accessHref}>
-          Get access <span aria-hidden="true">→</span>
-        </a>
+        <CopyCommand />
       </div>
     </section>
   );
