@@ -61,6 +61,11 @@ function landDots() {
 
 const DOTS = landDots();
 
+const OCEAN: [number, number][] = [];
+for (let lat = -72; lat <= 78; lat += 7) {
+  for (let lon = -180; lon < 180; lon += 7) OCEAN.push([lat, lon]);
+}
+
 export function Globe() {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -73,8 +78,20 @@ export function Globe() {
 
     let frame = 0;
     let rot = -115;
+    let last = 0;
     let running = true;
     const still = () => reduce.matches || document.documentElement.dataset.motion !== "on";
+
+    const project = (lat: number, lon: number, c: number, radius: number) => {
+      const phi = (lat * Math.PI) / 180;
+      const lambda = ((lon + rot) * Math.PI) / 180;
+      const cosPhi = Math.cos(phi);
+      const x = cosPhi * Math.sin(lambda);
+      const y = Math.sin(phi);
+      const z = cosPhi * Math.cos(lambda);
+      if (z <= 0.02) return null;
+      return { x: c + x * radius, y: c - y * radius, z };
+    };
 
     const draw = () => {
       const size = canvas.clientWidth;
@@ -87,41 +104,56 @@ export function Globe() {
       ctx.clearRect(0, 0, px, px);
       const c = px / 2;
       const radius = px * 0.4;
+      const disc = ctx.createRadialGradient(c - radius * 0.28, c - radius * 0.32, radius * 0.15, c, c, radius);
+      disc.addColorStop(0, "#fbf7f2");
+      disc.addColorStop(0.72, "#f3ece6");
+      disc.addColorStop(1, "#e4d4cb");
       ctx.beginPath();
       ctx.arc(c, c, radius, 0, Math.PI * 2);
-      ctx.fillStyle = "#f6f3ee";
+      ctx.fillStyle = disc;
       ctx.fill();
 
+      for (const [lat, lon] of OCEAN) {
+        const dot = project(lat, lon, c, radius);
+        if (!dot) continue;
+        ctx.fillStyle = `rgba(186, 164, 154, ${0.16 + dot.z * 0.34})`;
+        ctx.beginPath();
+        ctx.arc(dot.x, dot.y, (0.45 + dot.z * 0.55) * ratio, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       for (const [lat, lon] of DOTS) {
-        const phi = (lat * Math.PI) / 180;
-        const lambda = ((lon + rot) * Math.PI) / 180;
-        const cosPhi = Math.cos(phi);
-        const x = cosPhi * Math.sin(lambda);
-        const y = Math.sin(phi);
-        const z = cosPhi * Math.cos(lambda);
-        if (z <= 0.02) continue;
-        const shade = 0.35 + z * 0.65;
+        const dot = project(lat, lon, c, radius);
+        if (!dot) continue;
+        const shade = 0.4 + dot.z * 0.6;
         ctx.fillStyle = lat > 72 ? `rgba(155, 184, 201, ${shade})` : `rgba(214, 140, 158, ${shade})`;
         ctx.beginPath();
-        ctx.arc(c + x * radius, c - y * radius, (0.9 + z * 1.35) * ratio, 0, Math.PI * 2);
+        ctx.arc(dot.x, dot.y, (0.85 + dot.z * 1.25) * ratio, 0, Math.PI * 2);
         ctx.fill();
       }
     };
 
-    const tick = () => {
+    const tick = (now: number) => {
       frame = 0;
       if (!running) return;
       if (still()) {
         draw();
         return;
       }
-      rot += 0.12;
+      if (last) rot = (rot + Math.min(0.05, (now - last) / 1000) * 32) % 360;
+      last = now;
       draw();
-      frame = requestAnimationFrame(tick);
+      if (running) frame = requestAnimationFrame(tick);
     };
 
     const start = () => {
-      if (!frame) frame = requestAnimationFrame(tick);
+      if (frame) return;
+      frame = requestAnimationFrame(tick);
+    };
+    const halt = () => {
+      running = false;
+      cancelAnimationFrame(frame);
+      frame = 0;
     };
 
     const ro = new ResizeObserver(() => {
@@ -130,9 +162,13 @@ export function Globe() {
     });
     ro.observe(canvas);
     const io = new IntersectionObserver(([entry]) => {
-      running = Boolean(entry?.isIntersecting);
-      if (running) start();
-      else cancelAnimationFrame(frame);
+      if (!entry?.isIntersecting) {
+        halt();
+        return;
+      }
+      running = true;
+      if (!still()) start();
+      else draw();
     });
     io.observe(canvas);
     draw();

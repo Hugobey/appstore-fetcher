@@ -38,38 +38,39 @@ const flow = [
 
 const filtered = ["Placeholder", "No-reply", "Set aside", "Nothing there"];
 
-const checks = [
-  { name: "Listing", note: "On the page", kind: "hit" },
-  { name: "Homepage", note: "On the page", kind: "hit" },
-  { name: "Contact", note: "On the page", kind: "hit" },
-  { name: "Support", note: "On the page", kind: "hit" },
-  { name: "example.com", note: "Dropped", kind: "miss" },
-  { name: "no-reply", note: "Dropped", kind: "miss" },
-  { name: "Set aside", note: "Left off", kind: "miss" },
+const pageSteps = ["Listing", "Homepage", "Contact", "Support"];
+
+const samples = [
+  { address: "hello@example.com", note: "Placeholder", kind: "miss" },
+  { address: "no-reply@studio.test", note: "No-reply", kind: "miss" },
+  { address: "On the contact page", note: "Kept", kind: "hit" },
 ] as const;
+
+function watchIn(node: HTMLElement | null) {
+  if (!node) return () => {};
+  const reveal = () => node.classList.add("is-in");
+  if (document.documentElement.dataset.motion !== "on") {
+    reveal();
+    return () => {};
+  }
+  const io = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry?.isIntersecting) return;
+      reveal();
+      io.disconnect();
+    },
+    { threshold: 0.28 },
+  );
+  io.observe(node);
+  return () => io.disconnect();
+}
 
 export function Elsewhere() {
   const boardRef = useRef<HTMLDivElement>(null);
+  const verifyRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const board = boardRef.current;
-    if (!board) return;
-    const reveal = () => board.classList.add("is-in");
-    if (document.documentElement.dataset.motion !== "on") {
-      reveal();
-      return;
-    }
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        reveal();
-        io.disconnect();
-      },
-      { threshold: 0.28 },
-    );
-    io.observe(board);
-    return () => io.disconnect();
-  }, []);
+  useEffect(() => watchIn(boardRef.current), []);
+  useEffect(() => watchIn(verifyRef.current), []);
 
   return (
     <div id="elsewhere">
@@ -83,6 +84,12 @@ export function Elsewhere() {
           </p>
         </div>
         <div className="flow-board" ref={boardRef}>
+          <div className="flow-lane" aria-hidden="true">
+            <span className="flow-packet" />
+            <span className="flow-arrow" />
+            <span className="flow-arrow" />
+            <span className="flow-arrow" />
+          </div>
           {flow.map((column, index) => (
             <article key={column.key} className={`flow-col flow-${column.key}`} style={at(index)}>
               <p className="kicker">{column.title}</p>
@@ -137,20 +144,36 @@ export function Elsewhere() {
             read again. A placeholder, a no-reply, and an address you've set aside fall away.
           </p>
         </div>
-        <div className="fall-wrap">
-          <ol className="fall">
-            {checks.map((check, index) => (
-              <li key={check.name} className={`is-${check.kind}`} style={at(index)}>
-                <span className="fall-name">{check.name}</span>
-                <span className="fall-note">{check.note}</span>
+        <div className="verify" ref={verifyRef}>
+          <ol className="verify-steps">
+            {pageSteps.map((step, index) => (
+              <li key={step} style={at(index)}>
+                {step}
               </li>
             ))}
           </ol>
-          <article className="fall-kept" style={at(checks.length)}>
-            <p className="kicker">Kept</p>
-            <p className="fall-result">On the page now.</p>
-            <p className="fall-quiet">No address is invented. A missing one stays missing.</p>
-          </article>
+          <div className="verify-lane" aria-hidden="true">
+            <span className="verify-packet" />
+          </div>
+          <ul className="verify-cards">
+            {samples.map((sample, index) => (
+              <li key={sample.address} className={`verify-card is-${sample.kind}`} style={at(index)}>
+                <div>
+                  <p className="verify-address">{sample.address}</p>
+                  <p className="verify-note">{sample.note}</p>
+                </div>
+                <span className="verify-pips" aria-hidden="true">
+                  {pageSteps.map((step, pip) => (
+                    <i key={step} style={at(pip)} />
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="verify-result">
+            On the page now
+            <small>No address is invented. A missing one stays missing.</small>
+          </p>
         </div>
       </section>
     </div>
