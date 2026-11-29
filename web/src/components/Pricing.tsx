@@ -1,4 +1,4 @@
-import { CopyCommand } from "./CopyCommand";
+import { CommandActions } from "./CopyCommand";
 
 const included = [
   "Up to 1,000 matching app records a month",
@@ -65,7 +65,7 @@ export function Pricing() {
               <li key={item}>{item}</li>
             ))}
           </ul>
-          <CopyCommand />
+          <CommandActions />
         </article>
       </div>
       <div className="compare">

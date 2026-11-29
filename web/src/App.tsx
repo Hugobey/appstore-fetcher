@@ -3,6 +3,7 @@ import { accessHref, accessMail, recorded } from "./content";
 import { Close } from "./components/Close";
 import { Collection } from "./components/Collection";
 import { Command } from "./components/Command";
+import { Delivery } from "./components/Delivery";
 import { Elsewhere } from "./components/Elsewhere";
 import { Faq } from "./components/Faq";
 import { Header } from "./components/Header";
@@ -47,6 +48,7 @@ export default function App() {
             <Hero />
             <Collection />
             <Elsewhere />
+            <Delivery />
             <Command />
             <Close />
           </>

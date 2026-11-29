@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { CopyCommand } from "./CopyCommand";
+import { CommandActions } from "./CopyCommand";
 import { Diamond } from "./Diamond";
 
 export function Hero() {
@@ -44,7 +44,7 @@ export function Hero() {
           <span>shouldn't feel this hard.</span>
         </h1>
         <p>There's a better way to find what's growing.</p>
-        <CopyCommand />
+        <CommandActions />
       </div>
     </section>
   );

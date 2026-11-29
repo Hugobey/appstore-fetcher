@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { startCommand } from "../content";
+import { onSameOriginClick } from "../route";
 
 export function CopyCommand({ compact = false }: { compact?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -19,19 +20,32 @@ export function CopyCommand({ compact = false }: { compact?: boolean }) {
   return (
     <button
       type="button"
-      className={compact ? "copy-cmd copy-cmd-compact" : "copy-cmd"}
+      className={`copy-cmd${compact ? " copy-cmd-compact" : ""}${copied ? " is-copied" : ""}`}
       aria-label={copied ? `Copied ${startCommand}` : `Copy ${startCommand}`}
       onClick={() => void onClick()}
     >
-      <span className="copy-prompt" aria-hidden="true">
-        $
+      <span className="copy-main">
+        <span className="copy-prompt" aria-hidden="true">
+          $
+        </span>
+        <span className="copy-text">{startCommand}</span>
       </span>
-      <span className="copy-text">{startCommand}</span>
-      {copied ? <CheckMark /> : <CopyMark />}
+      <span className="copy-well">{copied ? <CheckMark /> : <CopyMark />}</span>
       <span className="sr-only" aria-live="polite">
         {copied ? "Copied" : ""}
       </span>
     </button>
+  );
+}
+
+export function CommandActions() {
+  return (
+    <div className="cmd-actions">
+      <CopyCommand />
+      <a className="cta" href="/docs" onClick={onSameOriginClick}>
+        Open documentation <span aria-hidden="true">→</span>
+      </a>
+    </div>
   );
 }
 

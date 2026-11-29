@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { CopyCommand } from "./CopyCommand";
+import { CommandActions } from "./CopyCommand";
 
 export function Close() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -46,7 +46,7 @@ export function Close() {
       <div className="close-copy">
         <h2 id="close-title">Focus on what matters.</h2>
         <p>Spend less time looking for opportunities. More time working on projects.</p>
-        <CopyCommand />
+        <CommandActions />
       </div>
     </section>
   );

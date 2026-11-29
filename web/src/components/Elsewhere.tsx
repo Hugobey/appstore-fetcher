@@ -1,9 +1,35 @@
-import { ClaudeMark } from "./ClaudeMark";
-import { Rise } from "./Rise";
+import type { CSSProperties } from "react";
 
-const sources = ["App Store", "Google Play", "Developer site"];
-const dropped = ["no-reply", "example.com", "set aside"];
-const agents = ["Search", "Draft", "Follow up"];
+function at(index: number): CSSProperties {
+  return { "--i": index } as CSSProperties;
+}
+
+const steps = [
+  { name: "App Store", note: "Read", kind: "pass" },
+  { name: "Google Play", note: "Read", kind: "pass" },
+  { name: "Store lookup", note: "Fallback", kind: "pass" },
+  { name: "Match", note: "Fits", kind: "pass" },
+  { name: "Developer site", note: "Homepage", kind: "pass" },
+  { name: "Contact page", note: "Read", kind: "pass" },
+  { name: "Support page", note: "Read", kind: "pass" },
+  { name: "Privacy page", note: "Read", kind: "pass" },
+  { name: "Imprint", note: "Nothing there", kind: "miss" },
+  { name: "Domain check", note: "Dropped", kind: "drop" },
+  { name: "Placeholder", note: "Dropped", kind: "drop" },
+  { name: "No-reply", note: "Dropped", kind: "drop" },
+  { name: "Set aside", note: "Left off", kind: "drop" },
+  { name: "Score", note: "Out of 100", kind: "pass" },
+] as const;
+
+const checks = [
+  { name: "Listing", note: "On the page", kind: "hit" },
+  { name: "Homepage", note: "On the page", kind: "hit" },
+  { name: "Contact", note: "On the page", kind: "hit" },
+  { name: "Support", note: "On the page", kind: "hit" },
+  { name: "example.com", note: "Dropped", kind: "miss" },
+  { name: "no-reply", note: "Dropped", kind: "miss" },
+  { name: "Set aside", note: "Left off", kind: "miss" },
+] as const;
 
 export function Elsewhere() {
   return (
@@ -13,28 +39,21 @@ export function Elsewhere() {
           <p className="kicker">Sources</p>
           <h2 id="sources-title">Pulling from different places.</h2>
           <p className="lede">
-            App Store, Google Play, and the developer's own site. Each run reads them again. An address
-            has to be on the page now.
+            The stores, a lookup, then the developer's own site. Contact, support, privacy, imprint. A
+            match, a score, and a few things that fall away. Each run walks them again.
           </p>
-          {/* <ul className="source-notes">
-            <li>Placeholder addresses are dropped.</li>
-            <li>No-reply addresses are dropped.</li>
-            <li>An address you've set aside stays off the send.</li>
-          </ul> */}
         </div>
-        <div className="source-board">
-          <ul className="source-nodes">
-            {sources.map((source) => (
-              <li key={source}>{source}</li>
+        <div className="cascade-wrap">
+          <ol className="cascade">
+            {steps.map((step, index) => (
+              <li key={step.name} className={`is-${step.kind}`} style={at(index)}>
+                <span className="cascade-idx">{String(index + 1).padStart(2, "0")}</span>
+                <span className="cascade-name">{step.name}</span>
+                <span className="cascade-note">{step.note}</span>
+              </li>
             ))}
-          </ul>
-          <svg className="source-flow" viewBox="0 0 120 168" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M2 28 C 46 28, 74 84, 116 84" pathLength={100} />
-            <path d="M2 84 H 116" pathLength={100} />
-            <path d="M2 140 C 46 140, 74 84, 116 84" pathLength={100} />
-            <circle cx="116" cy="84" r="3.2" />
-          </svg>
-          <article className="source-kept">
+          </ol>
+          <article className="cascade-kept" style={at(steps.length)}>
             <p className="kicker">Kept</p>
             <p>
               <small>Signal</small>
@@ -49,58 +68,33 @@ export function Elsewhere() {
               85<span>/100</span>
             </p>
           </article>
-          <ul className="source-drop" aria-hidden="true">
-            {dropped.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
         </div>
       </section>
 
-      {/* <section className="else else-tokens" aria-labelledby="tokens-title">
+      <section className="else else-verified" aria-labelledby="verified-title">
         <div>
-          <p className="kicker">Claude</p>
-          <h2 id="tokens-title">Running out of tokens?</h2>
-          <p className="lede">Claude, a handful of agents, and a budget that only climbs.</p>
+          <p className="kicker">Addresses</p>
+          <h2 id="verified-title">Every email. Verified.</h2>
+          <p className="lede">
+            Verified means it is on the page now. The listing, the homepage, contact, and support are
+            read again. A placeholder, a no-reply, and an address you've set aside fall away.
+          </p>
         </div>
-        <div className="token-board" aria-hidden="true">
-          <div className="token-head">
-            <ClaudeMark />
-            <p>Claude</p>
-          </div>
-          <div className="token-rule" />
-          <ol className="agents">
-            {agents.map((agent) => (
-              <li key={agent}>{agent}</li>
+        <div className="fall-wrap">
+          <ol className="fall">
+            {checks.map((check, index) => (
+              <li key={check.name} className={`is-${check.kind}`} style={at(index)}>
+                <span className="fall-name">{check.name}</span>
+                <span className="fall-note">{check.note}</span>
+              </li>
             ))}
           </ol>
-          <div className="burns">
-            <p>
-              <small>Tokens</small>
-              <Rise name="tokens" tone="burn" />
-            </p>
-            <p>
-              <small>Budget</small>
-              <Rise name="budget" tone="burn" />
-            </p>
-          </div>
+          <article className="fall-kept" style={at(checks.length)}>
+            <p className="kicker">Kept</p>
+            <p className="fall-result">On the page now.</p>
+            <p className="fall-quiet">No address is invented. A missing one stays missing.</p>
+          </article>
         </div>
-      </section> */}
-
-      <section className="else else-reply" aria-labelledby="reply-title">
-        <div>
-          <p className="kicker">Still moving</p>
-          <h2 id="reply-title">They write back.</h2>
-          <p className="lede">A real note, asking what the month costs.</p>
-        </div>
-        <figure className="reply">
-          <img
-            src="/reply.png"
-            width={1098}
-            height={448}
-            alt="A reply that reads: Hi Hugo, how much do you charge for this service? Thanks, Jeremy."
-          />
-        </figure>
       </section>
     </div>
   );

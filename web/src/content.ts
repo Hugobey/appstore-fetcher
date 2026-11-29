@@ -188,17 +188,18 @@ export const noteLines = [
   "The rating is the store average.",
   "The score is out of 100. A missing fact is left out of it.",
   "An address is kept only when it is on the store listing or the developer's site during the run. Placeholders and no-reply addresses are dropped.",
+  "A run is stored as JSON and written as a CSV. A connected sheet receives new rows only.",
   "The green line is a picture of the climb. It is not a measured series.",
 ] as const;
 
 export const faqs = [
   {
     q: "What am I looking at?",
-    a: `Public apps from the top range of a run on ${recorded}. The cards are six of them. The list is every app in that range. The icons, names, and publishers are the store's.`,
+    a: `Public apps from the top range of a run on ${recorded}. The cards are six of them. The icons, names, and publishers are the store's.`,
   },
   {
     q: "Where does a record come from?",
-    a: "A run reads the App Store, Google Play, and the developer's site. An address is kept only when it is on the page during that run. Placeholders and no-reply addresses are dropped. An address you've set aside stays off the send.",
+    a: "A run reads the App Store, Google Play, a store lookup, and the developer's site. It walks contact, support, and privacy. An address is kept only when it is on the page during that run. Placeholders and no-reply addresses are dropped. An address you've set aside stays off the send.",
   },
   {
     q: "What is the score?",
@@ -227,5 +228,9 @@ export const faqs = [
   {
     q: "Can I look without a network?",
     a: "./appscout --demo plays a cached sample and writes a CSV. It stays offline.",
+  },
+  {
+    q: "How does a record arrive?",
+    a: "As JSON stored with the run, as a CSV written beside it, and as new rows on a sheet when one is connected. ./appscout --demo writes a CSV and leaves the sheet alone.",
   },
 ] as const;

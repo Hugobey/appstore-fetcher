@@ -1,15 +1,11 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { gems, recorded, type Gem } from "../content";
-import { listing } from "../listing";
 import { Diamond } from "./Diamond";
 import { Chevron, curveFor, Rise, SignalMark } from "./Rise";
-
-type View = "cards" | "list";
 
 export function Collection() {
   const stageRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>("cards");
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -21,17 +17,6 @@ export function Collection() {
     const syncMotion = () => {
       document.documentElement.dataset.motion = stacked() ? "off" : "on";
     };
-
-    if (view === "list") {
-      stage.style.height = "";
-      syncMotion();
-      reduce.addEventListener("change", syncMotion);
-      narrow.addEventListener("change", syncMotion);
-      return () => {
-        reduce.removeEventListener("change", syncMotion);
-        narrow.removeEventListener("change", syncMotion);
-      };
-    }
 
     const track = trackRef.current;
     if (!track) return;
@@ -104,112 +89,31 @@ export function Collection() {
       narrow.removeEventListener("change", onChange);
       cancelAnimationFrame(frame);
     };
-  }, [view]);
-
-  const choose = (next: View) => {
-    if (next === view) return;
-    const stage = stageRef.current;
-    if (stage) {
-      const top = stage.getBoundingClientRect().top;
-      if (next === "list") stage.style.height = "";
-      if (top < 80) window.scrollTo({ top: Math.max(0, window.scrollY + top), behavior: "auto" });
-    }
-    setView(next);
-  };
+  }, []);
 
   return (
-    <section id="collection" className="collection" data-view={view} ref={stageRef}>
+    <section id="collection" className="collection" ref={stageRef}>
       <div className="collection-pin">
         <header className="collection-head">
           <p className="kicker">The collection</p>
           <h2>Worth a look.</h2>
-          <p>
-            {view === "cards"
-              ? `Six from the top range of a run on ${recorded}.`
-              : `Every app in the top range of a run on ${recorded}.`}
-          </p>
-          <div className="view-switch" role="group" aria-label="How to show the collection">
-            <button type="button" aria-pressed={view === "cards"} onClick={() => choose("cards")}>
-              Cards
-            </button>
-            <button type="button" aria-pressed={view === "list"} onClick={() => choose("list")}>
-              List
-            </button>
-          </div>
+          <p>Six from the top range of a run on {recorded}.</p>
         </header>
-        {view === "cards" ? (
-          <>
-            <div className="collection-viewport">
-              <div className="collection-track" ref={trackRef}>
-                {gems.map((gem, index) => (
-                  <Fragment key={gem.id}>
-                    {index === 2 || index === 4 ? <Diamond className="gem-float" /> : null}
-                    <GemCard gem={gem} />
-                  </Fragment>
-                ))}
-              </div>
-            </div>
-            <div className="collection-progress" aria-hidden="true">
-              <span />
-            </div>
-          </>
-        ) : (
-          <AppList />
-        )}
+        <div className="collection-viewport">
+          <div className="collection-track" ref={trackRef}>
+            {gems.map((gem, index) => (
+              <Fragment key={gem.id}>
+                {index === 2 || index === 4 ? <Diamond className="gem-float" /> : null}
+                <GemCard gem={gem} />
+              </Fragment>
+            ))}
+          </div>
+        </div>
+        <div className="collection-progress" aria-hidden="true">
+          <span />
+        </div>
       </div>
     </section>
-  );
-}
-
-function AppList() {
-  return (
-    <div className="listing">
-      <div className="listing-head" aria-hidden="true">
-        <span>App</span>
-        <span>Score</span>
-        <span>Signal</span>
-        <span>Estimated</span>
-        <span>Rating</span>
-        <span>Downloads</span>
-      </div>
-      <ul>
-        {listing.map((app) => (
-          <li key={app.id} className="listing-row">
-            <div className="listing-app">
-              <img src={app.icon} alt="" width={512} height={512} decoding="async" />
-              <div>
-                <strong>{app.name}</strong>
-                <small>
-                  {app.publisher} · {app.category}
-                </small>
-              </div>
-            </div>
-            <p className="listing-score">
-              <span>{app.score}</span>
-              <small>/100</small>
-            </p>
-            <div className="listing-meta">
-              <p>
-                <small>Signal</small>
-                {app.signal || "—"}
-              </p>
-              <p>
-                <small>Estimated</small>
-                {app.mrr}
-              </p>
-              <p>
-                <small>Rating</small>
-                {app.rating}
-              </p>
-              <p>
-                <small>Downloads</small>
-                {app.downloads}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
