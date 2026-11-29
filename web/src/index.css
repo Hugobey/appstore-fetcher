@@ -130,6 +130,17 @@ code {
   gap: 0.65rem 1.5rem;
   padding: 0.85rem 4vw 0.7rem;
   background: linear-gradient(180deg, rgba(7, 8, 9, 0.55), rgba(7, 8, 9, 0));
+  transition:
+    transform 200ms var(--ease),
+    opacity 180ms var(--ease),
+    background 200ms var(--ease),
+    box-shadow 200ms var(--ease);
+}
+
+.site-header[data-hidden] {
+  transform: translateY(-110%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .site-header .brand {
@@ -327,6 +338,7 @@ code {
 }
 
 .copy-well {
+  position: relative;
   display: grid;
   place-items: center;
   width: 2.45rem;
@@ -335,6 +347,63 @@ code {
   background: #3a342e;
   color: #fff;
   flex: none;
+  transition:
+    background 220ms var(--ease),
+    color 220ms var(--ease),
+    transform 220ms var(--ease);
+}
+
+.copy-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition:
+    opacity 200ms var(--ease),
+    transform 200ms var(--ease);
+}
+
+.copy-glyph.is-check {
+  opacity: 0;
+  transform: scale(0.72);
+}
+
+.copy-cmd.is-copied .copy-glyph.is-copy {
+  opacity: 0;
+  transform: scale(0.72);
+}
+
+.copy-cmd.is-copied .copy-glyph.is-check {
+  opacity: 1;
+  transform: none;
+}
+
+.copy-cmd.is-copied .copy-well {
+  transform: scale(1.06);
+}
+
+.copy-pop {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 220ms var(--ease),
+    opacity 180ms var(--ease);
+}
+
+.copy-cmd.is-copied .copy-pop {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+.copy-pop span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rise);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .copy-cmd:hover .copy-well {
@@ -378,15 +447,38 @@ code {
   font-family: "Geist Variable", Geist, system-ui, sans-serif;
 }
 
-.hero-diamond {
+.far-field {
   position: absolute;
+  inset: 0;
   z-index: 1;
-  width: min(18vw, 8.5rem);
-  right: 9vw;
-  top: 20vh;
-  perspective: 700px;
-  transform: translate3d(calc(var(--mx, 0) * -26px), calc(var(--my, 0) * -16px), 0);
+  pointer-events: none;
+  transform: translate3d(calc(var(--mx, 0) * -16px), calc(var(--my, 0) * -10px), 0);
   transition: transform 200ms var(--ease);
+}
+
+.far-gem {
+  position: absolute;
+  width: var(--s, 0.8rem);
+  transform-origin: center 70%;
+}
+
+html[data-motion="on"] .far-gem {
+  animation: gem-bob var(--d, 2.6s) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.far-gem .diamond {
+  width: 100%;
+  perspective: 240px;
+}
+
+.far-gem .diamond-spin {
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.28));
+}
+
+html[data-motion="on"] .far-gem .diamond-spin {
+  animation: gem-spin var(--turn, 9s) linear infinite;
+  animation-delay: var(--delay, 0s);
 }
 
 .diamond-spin {
@@ -420,6 +512,7 @@ code {
 
 .collection-head h2,
 .else h2,
+.world h2,
 .command h2,
 .notes h2,
 .pricing h2,
@@ -1911,6 +2004,54 @@ html[data-motion="on"] .hand.is-in .hand-new {
     right: 6vw;
   }
 
+  .far-gem:nth-child(2),
+  .far-gem:nth-child(3),
+  .far-gem:nth-child(6),
+  .far-gem:nth-child(7) {
+    display: none;
+  }
+
+  .world-money {
+    grid-template-columns: 1fr;
+  }
+
+  .world-chart,
+  .world-axis {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .world-board,
+  .flow-board {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "apps"
+      "money"
+      "map"
+      "ios"
+      "play"
+      "day";
+  }
+
+  .flow-board {
+    grid-template-areas:
+      "find"
+      "crawl"
+      "weigh"
+      "filter"
+      "keep";
+  }
+
+  .flow-find::after,
+  .flow-crawl::after,
+  .flow-weigh::after {
+    display: none;
+  }
+
+  .globe-card {
+    width: min(100%, 18rem);
+  }
+
   .token-board,
   .cascade-wrap,
   .fall-wrap {
@@ -2287,6 +2428,18 @@ html[data-motion="on"] .hand.is-in .hand-new {
 @media (prefers-reduced-motion: reduce) {
   .hero-media img,
   .diamond-spin,
+  .far-gem,
+  .far-gem .diamond-spin,
+  .site-header,
+  .copy-well,
+  .copy-glyph,
+  .copy-pop,
+  .world-line,
+  .world-area,
+  .world-places li,
+  .flow-col,
+  .flow-filter,
+  .flow-filter li,
   .cascade::after,
   .cascade li,
   .cascade-kept,
@@ -2327,8 +2480,29 @@ html[data-motion="on"] .hand.is-in .hand-new {
     transform: none;
   }
 
-  .hero-diamond {
+  .hero-diamond,
+  .far-field,
+  .far-gem {
     transform: none;
+  }
+
+  .world-line {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .site-header,
+  .copy-well,
+  .copy-glyph,
+  .copy-pop,
+  .far-field {
+    transition: none;
+  }
+
+  .world-area,
+  .flow-col,
+  .flow-filter {
+    opacity: 1;
   }
 
   .gem {
@@ -2344,7 +2518,404 @@ html[data-motion="on"] .hand.is-in .hand-new {
   }
 }
 
+@keyframes gem-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -11px, 0);
+  }
+}
+
+@keyframes gem-spin {
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@keyframes world-place {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes flow-arrive {
+  from {
+    translate: 0 12px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+.world {
+  padding: 12vh 4vw;
+  border-top: 1px solid var(--line);
+}
+
+.world-head {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 44rem;
+}
+
+.world h2 span {
+  display: block;
+}
+
+.world-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.05fr);
+  grid-template-areas:
+    "apps apps map"
+    "money money map"
+    "ios play day";
+  margin-top: 2.4rem;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  background: #120f0d;
+}
+
+.world-cell {
+  min-width: 0;
+  padding: 1.2rem 1.25rem 1.3rem;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.world-apps { grid-area: apps; }
+.world-money { grid-area: money; }
+.world-ios { grid-area: ios; }
+.world-play { grid-area: play; }
+.world-day { grid-area: day; }
+.world-map { grid-area: map; }
+
+.world-cell > p:first-child,
+.world-money > div > p:first-child,
+.world-map > div > p {
+  color: var(--mist);
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.world-figure {
+  margin-top: 0.55rem;
+  color: var(--burn);
+  font-family: "Geist Variable", Geist, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+  font-size: clamp(3rem, 5.6vw, 5.4rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.world-figure-mid {
+  font-size: clamp(2.5rem, 4.2vw, 4rem);
+}
+
+.world-figure-small {
+  font-size: clamp(1.65rem, 2.4vw, 2.35rem);
+}
+
+.world-note {
+  margin-top: 0.75rem;
+  max-width: 28rem;
+  color: var(--mist);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.world-money {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 0.35rem 1.4rem;
+  align-items: end;
+}
+
+.world-chart {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 100%;
+  height: 6.5rem;
+  align-self: end;
+}
+
+.world-line {
+  fill: none;
+  stroke: var(--rise);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+html[data-motion="on"] .world:not(.is-in) .world-line {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+html[data-motion="on"] .world.is-in .world-line {
+  stroke-dasharray: 100;
+  animation: source-draw 1.6s var(--ease) forwards;
+}
+
+.world-axis {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  color: var(--mist);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.world-map {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.85rem;
+  text-align: center;
+}
+
+.globe-card {
+  width: min(100%, 16rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  padding: 0.4rem;
+  border-radius: 1.25rem;
+  background: #f4f1ec;
+  box-shadow: inset 0 0 0 1px rgba(7, 8, 9, 0.06);
+}
+
+.globe {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.world-places {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 0.7rem;
+  max-width: 16rem;
+  margin: 0.4rem auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.world-places li {
+  color: var(--paper);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+html[data-motion="on"] .world-places li {
+  animation: world-place 2.8s var(--ease) infinite;
+  animation-delay: calc(var(--i) * 0.35s);
+}
+
+.flow-board {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.95fr);
+  grid-template-areas:
+    "find crawl weigh keep"
+    ". filter filter keep";
+  gap: 0.75rem;
+  margin-top: 1.6rem;
+  min-width: 0;
+}
+
+.flow-find { grid-area: find; }
+.flow-crawl { grid-area: crawl; }
+.flow-weigh { grid-area: weigh; }
+.flow-filter { grid-area: filter; }
+.flow-keep { grid-area: keep; }
+
+.flow-col,
+.flow-filter {
+  min-width: 0;
+  padding: 0.95rem 1rem 1.05rem;
+  border: 1px solid var(--line);
+  background: rgba(236, 234, 230, 0.03);
+}
+
+.flow-find,
+.flow-crawl,
+.flow-weigh {
+  position: relative;
+}
+
+.flow-find::after,
+.flow-crawl::after,
+.flow-weigh::after {
+  content: "";
+  position: absolute;
+  top: 1.35rem;
+  right: -0.58rem;
+  z-index: 1;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-top: 1.5px solid var(--ice);
+  border-right: 1.5px solid var(--ice);
+  transform: rotate(45deg);
+}
+
+.flow-col ul,
+.flow-filter ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-col li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.65rem;
+  align-items: baseline;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--line);
+}
+
+.flow-col li span {
+  font-family: "Geist Variable", Geist, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.flow-col li small,
+.flow-keep small {
+  color: var(--mist);
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.62rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.flow-col li small {
+  color: var(--ice);
+  text-align: right;
+}
+
+.flow-filter {
+  border-style: dashed;
+  border-color: rgba(231, 160, 138, 0.5);
+}
+
+.flow-filter .kicker,
+.flow-filter li {
+  color: var(--burn);
+}
+
+.flow-filter li {
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: line-through;
+  text-decoration-color: rgba(231, 160, 138, 0.75);
+}
+
+.flow-keep {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  border-top: 2px solid rgba(143, 211, 154, 0.85);
+}
+
+.flow-keep .kicker {
+  color: var(--rise);
+}
+
+.flow-keep p {
+  font-family: "Geist Variable", Geist, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.flow-keep small {
+  display: block;
+  margin-bottom: 0.18rem;
+}
+
+html[data-motion="on"] .flow-board.is-in .flow-col,
+html[data-motion="on"] .flow-board.is-in .flow-filter {
+  animation: flow-arrive 0.6s var(--ease) both;
+  animation-delay: calc(var(--i) * 0.16s);
+}
+
+html[data-motion="on"] .flow-board.is-in .flow-filter li {
+  animation: rise-arrive 0.45s var(--ease) both;
+  animation-delay: calc(0.55s + var(--i) * 0.1s);
+}
+
+@media (min-width: 900px) {
+  .else-sources {
+    grid-template-columns: 1fr;
+  }
+
+  .else-sources > div:first-child {
+    position: static;
+    max-width: 42rem;
+  }
+}
+
 @media (max-width: 860px) {
+  .world-board,
+  .flow-board {
+    grid-template-columns: 1fr;
+  }
+
+  .world-board {
+    grid-template-areas:
+      "apps"
+      "money"
+      "map"
+      "ios"
+      "play"
+      "day";
+  }
+
+  .flow-board {
+    grid-template-areas:
+      "find"
+      "crawl"
+      "weigh"
+      "filter"
+      "keep";
+  }
+
+  .flow-find::after,
+  .flow-crawl::after,
+  .flow-weigh::after {
+    display: none;
+  }
+
+  .world-money {
+    grid-template-columns: 1fr;
+  }
+
+  .world-chart,
+  .world-axis {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .globe-card {
+    width: min(100%, 16rem);
+  }
+
   .hero-media img {
     object-position: center 30%;
     transform: scale(1.72) translate3d(0, -18%, 0);

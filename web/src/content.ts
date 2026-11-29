@@ -230,6 +230,10 @@ export const faqs = [
     a: "./appscout --demo plays a cached sample and writes a CSV. It stays offline.",
   },
   {
+    q: "What are the big numbers?",
+    a: "Published counts for the two stores, eased in on the page. They are not a live feed, and they are not MobileGems' own totals. The chart beside the spend is a picture of the climb.",
+  },
+  {
     q: "How does a record arrive?",
     a: "As JSON stored with the run, as a CSV written beside it, and as new rows on a sheet when one is connected. ./appscout --demo writes a CSV and leaves the sheet alone.",
   },

@@ -30,7 +30,19 @@ export function CopyCommand({ compact = false }: { compact?: boolean }) {
         </span>
         <span className="copy-text">{startCommand}</span>
       </span>
-      <span className="copy-well">{copied ? <CheckMark /> : <CopyMark />}</span>
+      {!compact ? (
+        <span className="copy-pop" aria-hidden="true">
+          <span>Copied</span>
+        </span>
+      ) : null}
+      <span className="copy-well">
+        <span className="copy-glyph is-copy">
+          <CopyMark />
+        </span>
+        <span className="copy-glyph is-check">
+          <CheckMark />
+        </span>
+      </span>
       <span className="sr-only" aria-live="polite">
         {copied ? "Copied" : ""}
       </span>

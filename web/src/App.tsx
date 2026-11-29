@@ -11,6 +11,7 @@ import { Hero } from "./components/Hero";
 import { Mark } from "./components/Mark";
 import { Notes } from "./components/Notes";
 import { Pricing } from "./components/Pricing";
+import { World } from "./components/World";
 import { onSameOriginClick, scrollToHash, usePath } from "./route";
 
 const titles: Record<string, string> = {
@@ -46,6 +47,7 @@ export default function App() {
         ) : path === "/" ? (
           <>
             <Hero />
+            <World />
             <Collection />
             <Elsewhere />
             <Delivery />

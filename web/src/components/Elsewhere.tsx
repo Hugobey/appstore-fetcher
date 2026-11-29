@@ -1,25 +1,42 @@
-import type { CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 
 function at(index: number): CSSProperties {
   return { "--i": index } as CSSProperties;
 }
 
-const steps = [
-  { name: "App Store", note: "Read", kind: "pass" },
-  { name: "Google Play", note: "Read", kind: "pass" },
-  { name: "Store lookup", note: "Fallback", kind: "pass" },
-  { name: "Match", note: "Fits", kind: "pass" },
-  { name: "Developer site", note: "Homepage", kind: "pass" },
-  { name: "Contact page", note: "Read", kind: "pass" },
-  { name: "Support page", note: "Read", kind: "pass" },
-  { name: "Privacy page", note: "Read", kind: "pass" },
-  { name: "Imprint", note: "Nothing there", kind: "miss" },
-  { name: "Domain check", note: "Dropped", kind: "drop" },
-  { name: "Placeholder", note: "Dropped", kind: "drop" },
-  { name: "No-reply", note: "Dropped", kind: "drop" },
-  { name: "Set aside", note: "Left off", kind: "drop" },
-  { name: "Score", note: "Out of 100", kind: "pass" },
+const flow = [
+  {
+    key: "find",
+    title: "Find",
+    items: [
+      ["App Store", "Listing"],
+      ["Google Play", "Listing"],
+      ["Store lookup", "Fallback"],
+    ],
+  },
+  {
+    key: "crawl",
+    title: "Crawl",
+    items: [
+      ["Industries", "In the run"],
+      ["Homepage", "Read"],
+      ["Contact", "Read"],
+      ["Support", "Read"],
+      ["Privacy", "Read"],
+    ],
+  },
+  {
+    key: "weigh",
+    title: "Weigh",
+    items: [
+      ["Rating", "The store"],
+      ["Range", "Estimated"],
+      ["Score", "Out of 100"],
+    ],
+  },
 ] as const;
+
+const filtered = ["Placeholder", "No-reply", "Set aside", "Nothing there"];
 
 const checks = [
   { name: "Listing", note: "On the page", kind: "hit" },
@@ -32,6 +49,28 @@ const checks = [
 ] as const;
 
 export function Elsewhere() {
+  const boardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const reveal = () => board.classList.add("is-in");
+    if (document.documentElement.dataset.motion !== "on") {
+      reveal();
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        reveal();
+        io.disconnect();
+      },
+      { threshold: 0.28 },
+    );
+    io.observe(board);
+    return () => io.disconnect();
+  }, []);
+
   return (
     <div id="elsewhere">
       <section className="else else-sources" aria-labelledby="sources-title">
@@ -39,22 +78,40 @@ export function Elsewhere() {
           <p className="kicker">Sources</p>
           <h2 id="sources-title">Pulling from different places.</h2>
           <p className="lede">
-            The stores, a lookup, then the developer's own site. Contact, support, privacy, imprint. A
-            match, a score, and a few things that fall away. Each run walks them again.
+            Find the listing. Crawl the pages. Weigh the rating and the range. Keep an address only when
+            it is on the page. What should not be kept falls away.
           </p>
         </div>
-        <div className="cascade-wrap">
-          <ol className="cascade">
-            {steps.map((step, index) => (
-              <li key={step.name} className={`is-${step.kind}`} style={at(index)}>
-                <span className="cascade-idx">{String(index + 1).padStart(2, "0")}</span>
-                <span className="cascade-name">{step.name}</span>
-                <span className="cascade-note">{step.note}</span>
-              </li>
-            ))}
-          </ol>
-          <article className="cascade-kept" style={at(steps.length)}>
-            <p className="kicker">Kept</p>
+        <div className="flow-board" ref={boardRef}>
+          {flow.map((column, index) => (
+            <article key={column.key} className={`flow-col flow-${column.key}`} style={at(index)}>
+              <p className="kicker">{column.title}</p>
+              <ul>
+                {column.items.map(([name, note]) => (
+                  <li key={name}>
+                    <span>{name}</span>
+                    <small>{note}</small>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+          <div className="flow-filter" style={at(flow.length)}>
+            <p className="kicker">Filtered</p>
+            <ul>
+              {filtered.map((item, index) => (
+                <li key={item} style={at(index)}>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <article className="flow-col flow-keep" style={at(flow.length + 1)}>
+            <p className="kicker">Keep</p>
+            <p>
+              <small>Address</small>
+              On the page now
+            </p>
             <p>
               <small>Signal</small>
               High-Velocity Indie
