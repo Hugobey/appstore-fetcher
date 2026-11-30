@@ -231,7 +231,7 @@ export const faqs = [
   },
   {
     q: "What are the big numbers?",
-    a: "Published counts for the two stores, eased in on the page. They are not a live feed, and they are not MobileGems' own totals. The chart beside the spend is a picture of the climb.",
+    a: "Published counts for the two stores. They ease in, then the listing totals step forward at the published daily pace. That step is a picture, not a live feed, and it is not a MobileGems total. The chart beside the spend is a picture of the climb.",
   },
   {
     q: "How does a record arrive?",

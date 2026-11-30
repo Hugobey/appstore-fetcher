@@ -2,22 +2,34 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Globe } from "./Globe";
 
 const storefronts = ["United States", "United Kingdom", "Japan", "Germany", "Brazil", "India"];
+const iosBase = 2758908;
+const playBase = 2675050;
+const listedBase = iosBase + playBase;
+const iosPace = 3000;
+const playPace = 2200;
 
 export function World() {
   const ref = useRef<HTMLElement>(null);
+  const [paceOn, setPaceOn] = useState(false);
+  const seconds = usePaceClock(paceOn);
+  const iosExtra = Math.floor((seconds * iosPace) / 86400);
+  const playExtra = Math.floor((seconds * playPace) / 86400);
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const reveal = () => node.classList.add("is-in");
+    const arm = () => {
+      node.classList.add("is-in");
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPaceOn(true);
+    };
     if (document.documentElement.dataset.motion !== "on") {
-      reveal();
+      arm();
       return;
     }
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return;
-        reveal();
+        arm();
         io.disconnect();
       },
       { threshold: 0.3 },
@@ -35,23 +47,28 @@ export function World() {
           <span>They need you.</span>
         </h2>
         <p className="lede">
-          The two stores keep filling. A rating, a range, a page with an address. The figures ease in
-          from published counts. They are not a live feed, and they are not a MobileGems total.
+          The two stores keep filling. A rating, a range, a page with an address. The figures start from
+          published counts and step forward at that pace. They are not a live feed, and they are not a
+          MobileGems total.
         </p>
       </header>
       <div className="world-board">
         <article className="world-cell world-apps">
           <p>Apps listed on the two stores</p>
           <p className="world-figure">
-            <Count to={5433958} />
+            <Count base={listedBase} extra={iosExtra + playExtra} />
           </p>
-          <p className="world-note">2 Nov 2026. 42matters. App Store and Google Play, added together.</p>
+          <PaceBar pace={iosPace + playPace} active={paceOn} wide />
+          <p className="world-note">
+            Started at 5,433,958 on 2 Nov 2026, 42matters. The three listing counts step at the published
+            pace, about 5,200 a day. A picture, not a live feed.
+          </p>
         </article>
         <article className="world-cell world-money">
           <div>
             <p>What they made in 2025</p>
             <p className="world-figure world-figure-mid">
-              <Count to={167} prefix="$" suffix="B" />
+              <Count base={167} prefix="$" suffix="B" />
             </p>
             <p className="world-note">Consumer spend on the two stores. Sensor Tower. The chart is a picture.</p>
           </div>
@@ -78,19 +95,21 @@ export function World() {
         <article className="world-cell world-ios">
           <p>App Store</p>
           <p className="world-figure world-figure-small">
-            <Count to={2758908} />
+            <Count base={iosBase} extra={iosExtra} />
           </p>
+          <PaceBar pace={iosPace} active={paceOn} />
         </article>
         <article className="world-cell world-play">
           <p>Google Play</p>
           <p className="world-figure world-figure-small">
-            <Count to={2675050} />
+            <Count base={playBase} extra={playExtra} />
           </p>
+          <PaceBar pace={playPace} active={paceOn} />
         </article>
         <article className="world-cell world-day">
           <p>New listings, a day</p>
           <p className="world-figure world-figure-small">
-            <Count to={5200} prefix="~" />
+            <Count base={5200} prefix="~" />
           </p>
           <p className="world-note">A published pace. About 3,000 on iOS, about 2,200 on Android.</p>
         </article>
@@ -114,6 +133,53 @@ export function World() {
   );
 }
 
+function PaceBar({ pace, active, wide = false }: { pace: number; active: boolean; wide?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    const fill = ref.current;
+    const track = fill?.parentElement;
+    if (!fill || !track) return;
+    let frame = 0;
+    let running = false;
+    const origin = performance.now();
+    const tick = (now: number) => {
+      frame = 0;
+      if (!running) return;
+      const frac = (((now - origin) / 1000) * pace) / 86400 % 1;
+      fill.style.transform = `scaleX(${frac.toFixed(4)})`;
+      frame = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      if (running) return;
+      running = true;
+      frame = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      running = false;
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) start();
+      else stop();
+    });
+    io.observe(track);
+    return () => {
+      stop();
+      io.disconnect();
+    };
+  }, [active, pace]);
+
+  if (!active) return null;
+  return (
+    <span className={wide ? "pace-bar is-wide" : "pace-bar"} aria-hidden="true">
+      <span ref={ref} />
+    </span>
+  );
+}
+
 function prefersStill() {
   return (
     window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
@@ -121,15 +187,43 @@ function prefersStill() {
   );
 }
 
-function Count({ to, prefix = "", suffix = "" }: { to: number; prefix?: string; suffix?: string }) {
+function usePaceClock(active: boolean) {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!active) return;
+    const origin = performance.now();
+    const id = window.setInterval(() => {
+      setSeconds((performance.now() - origin) / 1000);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [active]);
+
+  return seconds;
+}
+
+function Count({
+  base,
+  extra = 0,
+  prefix = "",
+  suffix = "",
+}: {
+  base: number;
+  extra?: number;
+  prefix?: string;
+  suffix?: string;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [value, setValue] = useState(() => (prefersStill() ? to : 0));
+  const [value, setValue] = useState(() => (prefersStill() ? base : 0));
+  const [settled, setSettled] = useState(() => prefersStill());
+  const [pulse, setPulse] = useState(false);
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     if (prefersStill()) {
-      setValue(to);
+      setSettled(true);
+      setValue(base);
       return;
     }
     let frame = 0;
@@ -140,8 +234,9 @@ function Count({ to, prefix = "", suffix = "" }: { to: number; prefix?: string; 
         const tick = (now: number) => {
           const p = Math.min(1, (now - start) / 1500);
           const eased = 1 - (1 - p) ** 3;
-          setValue(Math.round(to * eased));
+          setValue(Math.round(base * eased));
           if (p < 1) frame = requestAnimationFrame(tick);
+          else setSettled(true);
         };
         frame = requestAnimationFrame(tick);
         io.disconnect();
@@ -153,12 +248,21 @@ function Count({ to, prefix = "", suffix = "" }: { to: number; prefix?: string; 
       cancelAnimationFrame(frame);
       io.disconnect();
     };
-  }, [to]);
+  }, [base]);
+
+  useEffect(() => {
+    if (!settled || prefersStill()) return;
+    setPulse(true);
+    const id = window.setTimeout(() => setPulse(false), 420);
+    return () => window.clearTimeout(id);
+  }, [extra, settled]);
+
+  const shown = settled ? base + extra : value;
 
   return (
-    <span ref={ref}>
+    <span ref={ref} className={pulse ? "is-tick" : undefined}>
       {prefix}
-      {value.toLocaleString("en-US")}
+      {shown.toLocaleString("en-US")}
       {suffix}
     </span>
   );

@@ -104,10 +104,10 @@ export function Globe() {
       ctx.clearRect(0, 0, px, px);
       const c = px / 2;
       const radius = px * 0.4;
-      const disc = ctx.createRadialGradient(c - radius * 0.28, c - radius * 0.32, radius * 0.15, c, c, radius);
-      disc.addColorStop(0, "#fbf7f2");
-      disc.addColorStop(0.72, "#f3ece6");
-      disc.addColorStop(1, "#e4d4cb");
+      const disc = ctx.createRadialGradient(c - radius * 0.28, c - radius * 0.32, radius * 0.12, c, c, radius);
+      disc.addColorStop(0, "rgba(143, 211, 154, 0.14)");
+      disc.addColorStop(0.62, "rgba(143, 211, 154, 0.05)");
+      disc.addColorStop(1, "rgba(7, 8, 9, 0.2)");
       ctx.beginPath();
       ctx.arc(c, c, radius, 0, Math.PI * 2);
       ctx.fillStyle = disc;
@@ -116,7 +116,7 @@ export function Globe() {
       for (const [lat, lon] of OCEAN) {
         const dot = project(lat, lon, c, radius);
         if (!dot) continue;
-        ctx.fillStyle = `rgba(186, 164, 154, ${0.16 + dot.z * 0.34})`;
+        ctx.fillStyle = `rgba(155, 184, 201, ${0.18 + dot.z * 0.38})`;
         ctx.beginPath();
         ctx.arc(dot.x, dot.y, (0.45 + dot.z * 0.55) * ratio, 0, Math.PI * 2);
         ctx.fill();
@@ -125,8 +125,8 @@ export function Globe() {
       for (const [lat, lon] of DOTS) {
         const dot = project(lat, lon, c, radius);
         if (!dot) continue;
-        const shade = 0.4 + dot.z * 0.6;
-        ctx.fillStyle = lat > 72 ? `rgba(155, 184, 201, ${shade})` : `rgba(214, 140, 158, ${shade})`;
+        const shade = 0.45 + dot.z * 0.55;
+        ctx.fillStyle = lat > 72 ? `rgba(155, 184, 201, ${shade})` : `rgba(143, 211, 154, ${shade})`;
         ctx.beginPath();
         ctx.arc(dot.x, dot.y, (0.85 + dot.z * 1.25) * ratio, 0, Math.PI * 2);
         ctx.fill();
@@ -140,7 +140,7 @@ export function Globe() {
         draw();
         return;
       }
-      if (last) rot = (rot + Math.min(0.05, (now - last) / 1000) * 32) % 360;
+      if (last) rot -= Math.min(0.05, (now - last) / 1000) * 32;
       last = now;
       draw();
       if (running) frame = requestAnimationFrame(tick);
