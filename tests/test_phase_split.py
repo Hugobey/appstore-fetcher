@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -12,6 +13,7 @@ from modules.activity import Narrator
 from modules.agent_ui import AgentDashboard
 from modules.config import load_scoring, load_settings, validate_targeting
 from modules.crm import GoogleSheetCRM
+from modules.errors import CRMError
 from modules.deduplication import DedupIndex
 from modules.demo import demo_enricher, demo_itunes, sample_items
 from modules.models import EmailFound, Lead
@@ -501,6 +503,147 @@ class PhaseSplitTests(unittest.TestCase):
         self.assertEqual(limited[0]["http_status"], 429)
         self.assertNotIn("super-secret-value", limited[0]["line"])
         self.assertIn("[redacted]", limited[0]["line"])
+
+
+class _Quota(Exception):
+    def __init__(self):
+        super().__init__(
+            "APIError: [429]: Quota exceeded for quota metric 'Read requests' "
+            "and limit 'Read requests per minute per user'"
+        )
+        self.code = 429
+
+
+class _CountingSheet(_Sheet):
+    def __init__(self, *, fail_reads=0, fail_appends=0, break_on_append=None):
+        super().__init__()
+        self.reads = 0
+        self.appends = 0
+        self.cells = 0
+        self.fail_reads = fail_reads
+        self.fail_appends = fail_appends
+        self.break_on_append = break_on_append
+
+    def get_all_values(self):
+        self.reads += 1
+        if self.reads <= self.fail_reads:
+            raise _Quota()
+        return super().get_all_values()
+
+    def append_rows(self, rows, value_input_option=None):
+        self.appends += 1
+        if self.appends <= self.fail_appends:
+            raise _Quota()
+        if self.break_on_append is not None and self.appends == self.break_on_append:
+            raise RuntimeError("socket down")
+        return super().append_rows(rows, value_input_option=value_input_option)
+
+    def cell(self, row, col):
+        self.cells += 1
+        return super().cell(row, col)
+
+
+def _sheet_lead(app_id: int, name: str) -> Lead:
+    return Lead(
+        platform="ios",
+        app_store_id=str(app_id),
+        app_name=name,
+        app_store_url=f"https://apps.apple.com/us/app/id{app_id}",
+        developer_name="Jane Doe",
+        emails=[EmailFound(f"jane{app_id}@example.com", "founder", "https://example.com")],
+    )
+
+
+class SheetBatchTests(unittest.TestCase):
+    def _crm(self, sheet) -> GoogleSheetCRM:
+        headers = ["App Name", "App Store URL", "Contact Email", "Estimated MRR", "Status"]
+        return GoogleSheetCRM(spreadsheet=None, worksheet=sheet, header_row=1, headers=headers)
+
+    def test_two_hundred_leads_read_once_and_append_once(self):
+        sheet = _CountingSheet()
+        crm = self._crm(sheet)
+        leads = [_sheet_lead(1000 + offset, f"App {offset:03d}") for offset in range(200)]
+        with patch("modules.crm.time.sleep") as slept:
+            added, skipped = crm.append_leads(leads, None, set())
+        self.assertEqual(added, 200)
+        self.assertEqual(skipped, 0)
+        self.assertEqual(sheet.reads, 1)
+        self.assertEqual(sheet.appends, 1)
+        self.assertEqual(len(sheet.rows), 201)
+        self.assertEqual(slept.call_count, 0)
+        again, duplicates = crm.append_leads(leads, None, set())
+        self.assertEqual((again, duplicates), (0, 200))
+        self.assertEqual(sheet.reads, 1)
+        self.assertEqual(sheet.appends, 1)
+
+    def test_append_one_does_not_reread_the_sheet(self):
+        sheet = _CountingSheet()
+        crm = self._crm(sheet)
+        lead = _sheet_lead(1001, "Quiet Focus")
+        first = crm.append_one(lead, None, set())
+        second = crm.append_one(lead, None, set())
+        self.assertEqual(first, 2)
+        self.assertIsNone(second)
+        self.assertEqual(sheet.reads, 1)
+        self.assertEqual(sheet.appends, 1)
+        self.assertEqual(len(sheet.rows), 2)
+
+    def test_large_import_is_split_into_chunks(self):
+        sheet = _CountingSheet()
+        crm = self._crm(sheet)
+        leads = [_sheet_lead(2000 + offset, f"Chunk {offset:02d}") for offset in range(5)]
+        with patch("modules.crm._APPEND_CHUNK", 2):
+            added, skipped = crm.append_leads(leads, None, set())
+        self.assertEqual((added, skipped), (5, 0))
+        self.assertEqual(sheet.appends, 3)
+        self.assertEqual(sheet.reads, 1)
+        self.assertEqual(len(sheet.rows), 6)
+
+    def test_quota_error_waits_and_then_writes(self):
+        sheet = _CountingSheet(fail_reads=1, fail_appends=1)
+        crm = self._crm(sheet)
+        leads = [_sheet_lead(3001, "After Quota")]
+        with patch("modules.crm.time.sleep") as slept:
+            added, skipped = crm.append_leads(leads, None, set())
+        self.assertEqual((added, skipped), (1, 0))
+        self.assertEqual(sheet.reads, 2)
+        self.assertEqual(sheet.appends, 2)
+        self.assertEqual(len(sheet.rows), 2)
+        self.assertGreaterEqual(slept.call_count, 2)
+
+    def test_exhausted_read_quota_still_reports_the_crm_error(self):
+        sheet = _CountingSheet(fail_reads=10)
+        crm = self._crm(sheet)
+        with patch("modules.crm.time.sleep") as slept:
+            with self.assertRaises(CRMError) as caught:
+                crm.append_leads([_sheet_lead(3002, "Blocked")], None, set())
+        self.assertIn("Could not read the CRM", str(caught.exception))
+        self.assertEqual(len(sheet.rows), 1)
+        self.assertEqual(slept.call_count, 5)
+
+    def test_a_failed_chunk_can_be_imported_again(self):
+        sheet = _CountingSheet(break_on_append=2)
+        crm = self._crm(sheet)
+        leads = [_sheet_lead(4000 + offset, f"Resume {offset}") for offset in range(4)]
+        with patch("modules.crm._APPEND_CHUNK", 2), patch("modules.crm.time.sleep"):
+            with self.assertRaises(CRMError) as caught:
+                crm.append_leads(leads, None, set())
+        self.assertIn("saved 2 of 4", str(caught.exception))
+        self.assertEqual(len(sheet.rows), 3)
+        sheet.break_on_append = None
+        added, skipped = crm.append_leads(leads, None, set())
+        self.assertEqual((added, skipped), (2, 2))
+        self.assertEqual(len(sheet.rows), 5)
+        self.assertEqual(sheet.reads, 1)
+
+    def test_mrr_update_uses_the_appended_url_without_another_read(self):
+        sheet = _CountingSheet()
+        crm = self._crm(sheet)
+        lead = _sheet_lead(5001, "Estimated")
+        row_number = crm.append_one(lead, None, set())
+        crm.update_estimated_mrr(row_number, lead.app_store_url, "$15k/mo")
+        self.assertEqual(sheet.cells, 0)
+        self.assertEqual(sheet.rows[1][3], "$10k - $50k MRR")
 
 
 if __name__ == "__main__":

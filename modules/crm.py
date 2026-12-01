@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from datetime import date
 from pathlib import Path
 
@@ -25,6 +26,12 @@ from modules.sheets_crm import (
 )
 
 LOGGER = logging.getLogger("prospecting.crm")
+
+# One values.append can carry many rows. 500 stays well under the request
+# size limit, and one request counts as one write against the 60/minute quota.
+_APPEND_CHUNK = 500
+_QUOTA_ATTEMPTS = 6
+_QUOTA_WAIT_SECONDS = 65
 
 BASE_HEADERS = [
     "App Name",
@@ -232,6 +239,10 @@ class GoogleSheetCRM:
         self.header_row = header_row
         self.headers = headers
         self.migrated = migrated
+        self._index: DedupIndex | None = None
+        self._records: list[dict] | None = None
+        self._count: int | None = None
+        self._urls: dict[int, str] = {}
 
     @classmethod
     def connect(cls, settings: dict) -> "GoogleSheetCRM":
@@ -253,7 +264,7 @@ class GoogleSheetCRM:
             raise CRMError(_connect_error(exc, path, email, settings["spreadsheet_id"])) from exc
         worksheet = _open_worksheet(spreadsheet, settings.get("worksheet_name") or "")
         try:
-            values = worksheet.get_all_values()
+            values = _sheet_call(worksheet.get_all_values, "reading the worksheet")
         except Exception as exc:
             raise CRMError(f"Could not read the worksheet {worksheet.title!r}: {exc}") from exc
         header_index = find_header_row(values)
@@ -283,13 +294,17 @@ class GoogleSheetCRM:
         LOGGER.info("Migrated CRM headers to the current schema.")
         return cls(spreadsheet, worksheet, header_index + 1, list(CRM_COLUMNS), migrated=True)
 
-    def load_rows(self) -> tuple[DedupIndex, int, list[dict]]:
+    def load_rows(self, *, refresh: bool = False) -> tuple[DedupIndex, int, list[dict]]:
+        """Read the sheet once per session. Later imports reuse this index."""
+        if not refresh and self._index is not None:
+            return self._index, int(self._count or 0), list(self._records or [])
         try:
-            values = self.worksheet.get_all_values()
+            values = _sheet_call(self.worksheet.get_all_values, "reading the CRM")
         except Exception as exc:
             raise CRMError(f"Could not read the CRM: {exc}") from exc
         index = DedupIndex()
         records = []
+        urls: dict[int, str] = {}
         count = 0
         for offset, row in enumerate(values[self.header_row :], start=self.header_row + 1):
             record = _row_record(self.headers, row, offset)
@@ -300,50 +315,119 @@ class GoogleSheetCRM:
             platform = (record.get("platform_key") or record.get("parsed_platform"))
             app_id = record.get("app_store_id") or record.get("parsed_id")
             index.add(platform, app_id, record.get("url"), record.get("app_name"), record.get("developer"))
-        return index, count, records
+            url = record.get("url") or ""
+            if url:
+                urls[int(record["row_number"])] = url
+        self._index = index
+        self._records = records
+        self._count = count
+        self._urls = urls
+        return index, count, list(records)
 
     def append_leads(self, leads: list[Lead], template: dict | None, suppressed: set[str]) -> tuple[int, int]:
-        index, _count, _records = self.load_rows()
-        rows = []
-        skipped = 0
-        ordered = [lead for lead in leads if not quality_filter_reason(lead)]
-        ordered.sort(key=_lead_sort_key)
-        for lead in ordered:
-            if index.contains_lead(lead):
-                skipped += 1
-                LOGGER.info("Skipped duplicate %s", lead.dedup_id())
-                continue
-            index.add_lead(lead)
-            rows.append(build_import_row(lead, self.headers, template, suppressed))
-        if not rows:
+        """Append every new lead. One request carries up to 500 rows."""
+        pending, skipped = self._pending_rows(leads, template, suppressed)
+        if not pending:
             return 0, skipped
-        try:
-            self.worksheet.append_rows(rows, value_input_option="RAW")
-        except Exception as exc:
-            raise CRMError(
-                f"Google Sheets rejected the append after {skipped} duplicate(s) were skipped. "
-                f"No earlier batch was sent in this call. Error: {exc}"
-            ) from exc
-        return len(rows), skipped
+        numbers = self._write_rows(pending)
+        return len(numbers), skipped
 
     def append_one(self, lead: Lead, template: dict | None, suppressed: set[str]) -> int | None:
         """Append one qualified lead. Return its row number, or None when it is already present."""
-        index, _count, _records = self.load_rows()
         if quality_filter_reason(lead):
             LOGGER.info("Skipped %s before append", lead.dedup_id())
             return None
-        if index.contains_lead(lead):
-            LOGGER.info("Skipped duplicate %s", lead.dedup_id())
+        pending, _skipped = self._pending_rows([lead], template, suppressed)
+        if not pending:
             return None
-        row = build_import_row(lead, self.headers, template, suppressed)
+        numbers = self._write_rows(pending)
+        return numbers[0] if numbers else None
+
+    def _pending_rows(
+        self,
+        leads: list[Lead],
+        template: dict | None,
+        suppressed: set[str],
+    ) -> tuple[list[tuple[Lead, list[str]]], int]:
+        index, _count, _records = self.load_rows()
+        pending = []
+        skipped = 0
+        staged: set[str] = set()
+        ordered = [lead for lead in leads if not quality_filter_reason(lead)]
+        ordered.sort(key=_lead_sort_key)
+        for lead in ordered:
+            key = lead.dedup_id()
+            if index.contains_lead(lead) or key in staged:
+                skipped += 1
+                LOGGER.info("Skipped duplicate %s", key)
+                continue
+            staged.add(key)
+            pending.append((lead, build_import_row(lead, self.headers, template, suppressed)))
+        return pending, skipped
+
+    def _write_rows(self, pending: list[tuple[Lead, list[str]]]) -> list[int | None]:
+        numbers: list[int | None] = []
         try:
-            result = self.worksheet.append_rows([row], value_input_option="RAW")
+            for start in range(0, len(pending), _APPEND_CHUNK):
+                chunk = pending[start : start + _APPEND_CHUNK]
+                rows = [row for _lead, row in chunk]
+                result = _sheet_call(
+                    lambda rows=rows: self.worksheet.append_rows(rows, value_input_option="RAW"),
+                    "appending CRM rows",
+                )
+                first = _row_from_append(result)
+                for offset, (lead, _row) in enumerate(chunk):
+                    number = first + offset if first else None
+                    if number is None:
+                        LOGGER.error("Appended %s but the sheet did not return a row number.", lead.dedup_id())
+                    self._remember(lead, number)
+                    numbers.append(number)
         except Exception as exc:
-            raise CRMError(f"Google Sheets rejected the append for {lead.app_name}: {exc}") from exc
-        row_number = _row_from_append(result)
-        if row_number is None:
-            LOGGER.error("Appended %s but the sheet did not return a row number.", lead.dedup_id())
-        return row_number
+            saved = len(numbers)
+            if saved:
+                raise CRMError(
+                    f"Google Sheets saved {saved} of {len(pending)} new row(s), then stopped. "
+                    f"Import again to write the rest. Error: {exc}"
+                ) from exc
+            if len(pending) == 1:
+                raise CRMError(
+                    f"Google Sheets rejected the append for {pending[0][0].app_name}: {exc}"
+                ) from exc
+            raise CRMError(f"Google Sheets rejected the append. No rows were written. Error: {exc}") from exc
+        return numbers
+
+    def _remember(self, lead: Lead, row_number: int | None) -> None:
+        if self._index is None:
+            self._index = DedupIndex()
+            self._count = 0
+            self._records = []
+        self._index.add_lead(lead)
+        self._count = int(self._count or 0) + 1
+        if not row_number:
+            return
+        number = int(row_number)
+        self._urls[number] = lead.app_store_url or ""
+        if self._records is None:
+            return
+        primary = lead.primary_email
+        self._records.append(
+            {
+                "row_number": number,
+                "app_name": lead.app_name or "",
+                "developer": lead.developer_name or "",
+                "email": primary.address if primary else "",
+                "contact_name": lead.contact_name or "",
+                "url": lead.app_store_url or "",
+                "status": "",
+                "subject": "",
+                "body": "",
+                "sent_date": "",
+                "app_store_id": lead.app_store_id or "",
+                "platform_key": lead.platform,
+                "parsed_platform": lead.platform,
+                "parsed_id": lead.app_store_id or "",
+            }
+        )
 
     def update_estimated_mrr(self, row_number: int, expected_url: str, value: str) -> None:
         """Write one non-empty estimate. Empty and failed lookups must not call this."""
@@ -357,20 +441,23 @@ class GoogleSheetCRM:
             missing = "Estimated MRR" if mrr_col is None else "Appstore URL"
             raise CRMError(f"The CRM is missing the {missing} column, so the estimate was not saved.")
         try:
-            current = self.worksheet.cell(row_number, url_col).value or ""
+            current = self._stored_url(row_number, url_col)
         except Exception as exc:
             raise CRMError(f"Could not re-read row {row_number} before saving MRR: {exc}") from exc
         if canonical_url(current) != canonical_url(expected_url) and current.strip() != (expected_url or "").strip():
             raise CRMError(f"Row {row_number} no longer matches {expected_url}. Estimated MRR was not changed.")
         try:
-            self.worksheet.batch_update(
-                [
-                    {
-                        "range": f"{column_letter(mrr_col)}{row_number}",
-                        "values": [[text]],
-                    }
-                ],
-                value_input_option="RAW",
+            _sheet_call(
+                lambda: self.worksheet.batch_update(
+                    [
+                        {
+                            "range": f"{column_letter(mrr_col)}{row_number}",
+                            "values": [[text]],
+                        }
+                    ],
+                    value_input_option="RAW",
+                ),
+                "saving estimated MRR",
             )
         except Exception as exc:
             raise CRMError(f"Estimated MRR for row {row_number} could not be saved: {exc}") from exc
@@ -382,7 +469,7 @@ class GoogleSheetCRM:
             missing = "Status" if status_col is None else "Appstore URL"
             raise CRMError(f"The CRM is missing the {missing} column, so the send was not recorded.")
         try:
-            current = self.worksheet.cell(row_number, url_col).value or ""
+            current = self._stored_url(row_number, url_col)
         except Exception as exc:
             raise CRMError(f"Could not re-read row {row_number} before updating it: {exc}") from exc
         if canonical_url(current) != canonical_url(expected_url) and current.strip() != (expected_url or "").strip():
@@ -402,9 +489,64 @@ class GoogleSheetCRM:
                 }
             )
         try:
-            self.worksheet.batch_update(updates, value_input_option="RAW")
+            _sheet_call(
+                lambda: self.worksheet.batch_update(updates, value_input_option="RAW"),
+                "recording a sent message",
+            )
         except Exception as exc:
             raise CRMError(f"The message was sent, but row {row_number} could not be updated: {exc}") from exc
+
+    def _stored_url(self, row_number: int, url_col: int) -> str:
+        """Use the URL from the last read or append. A missing row is read once."""
+        number = int(row_number)
+        cached = self._urls.get(number)
+        if cached is not None:
+            return cached
+        cell = _sheet_call(lambda: self.worksheet.cell(number, url_col), "reading a CRM row")
+        value = cell.value or ""
+        self._urls[number] = value
+        return value
+
+
+def _retry_wait(exc: Exception) -> float | None:
+    """Seconds to wait after a Sheets quota or transient error. None means do not retry."""
+    code = getattr(exc, "code", None)
+    text = str(exc).lower()
+    retryable = code in {429, 500, 503} or any(
+        phrase in text for phrase in ("quota exceeded", "rate limit", "too many requests")
+    )
+    if not retryable:
+        return None
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    raw = ""
+    if headers is not None:
+        try:
+            raw = headers.get("Retry-After") or ""
+        except Exception:
+            raw = ""
+    if raw:
+        try:
+            return max(1.0, min(float(raw), 120.0))
+        except (TypeError, ValueError):
+            pass
+    return float(_QUOTA_WAIT_SECONDS)
+
+
+def _sheet_call(action, label: str):
+    """Run one Sheets call. A per-minute quota error waits out the window and retries."""
+    for attempt in range(_QUOTA_ATTEMPTS):
+        try:
+            return action()
+        except Exception as exc:
+            wait = _retry_wait(exc)
+            if wait is None or attempt + 1 >= _QUOTA_ATTEMPTS:
+                raise
+            message = f"Google Sheets rate limit during {label}. Waiting {int(wait)}s, then retrying."
+            LOGGER.warning(message)
+            print(message)
+            time.sleep(wait)
+    raise RuntimeError(f"Google Sheets call failed during {label}.")
 
 
 def _row_from_append(result) -> int | None:

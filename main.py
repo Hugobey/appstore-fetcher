@@ -727,16 +727,15 @@ def _scout_then_analyze(
         batch = batch[:room]
         kept.extend(batch)
         seen.update(lead.dedup_id() for lead in batch)
+    sheet_saved = len(saved_rows)
     if ranges and crm is not None:
-        for lead in kept:
-            row_number = crm.append_one(lead, template, suppressed)
-            if row_number:
-                saved_rows[lead.dedup_id()] = row_number
+        added, _skipped = crm.append_leads(kept, template, suppressed)
+        sheet_saved += added
     discovery.qualified = kept
     if requested:
         discovery.target = requested
     discovery.stats["qualified"] = len(kept)
-    discovery.stats["saved_during_scout"] = len(saved_rows)
+    discovery.stats["saved_during_scout"] = sheet_saved
     return discovery
 
 
