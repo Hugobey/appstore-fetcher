@@ -16,15 +16,15 @@
     "Entertainment"
   ],
   "custom_keywords": [],
-  "max_ratings": 500,
+  "max_ratings": 1000,
   "max_app_age": "any",
-  "last_update": "180d",
+  "last_update": "90d",
   "min_score": 50,
-  "target_prospects": 50,
+  "target_prospects": 10,
   "max_mrr": null,
   "country": "us",
   "template_id": "intro",
-  "saved_at": "2026-11-20T11:15:42+00:00",
+  "saved_at": "2026-12-01T11:47:29+00:00",
   "user_profile": "indie_founder",
   "consider_mrr": true,
   "min_ratings": 50,
@@ -33,6 +33,7 @@
   "mrr_ranges": [
     "$5k - $10k MRR",
     "$10k - $50k MRR",
-    "$50k - $100k MRR"
+    "$50k - $100k MRR",
+    "$100k - $500k MRR"
   ]
 }
