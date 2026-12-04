@@ -25,7 +25,7 @@ from modules.scraper import ApifyClient, search_jobs
 from modules.scoring import classify_developer, hard_filter_reason
 from modules.enricher import filter_by_mrr_ranges, hunt_target
 from modules.labels import ONBOARDING_CATEGORIES
-from modules.wizard import _ask_category, _ask_country, _ask_mrr_ranges, _ask_ratings, _steps, run_wizard
+from modules.wizard import _ask_category, _ask_country, _ask_mrr_ranges, _ask_ratings, _steps, describe, run_wizard
 
 
 class WizardTests(unittest.TestCase):
@@ -57,8 +57,8 @@ class WizardTests(unittest.TestCase):
                 "freemium",
                 BACK,
                 "freemium",
-                ["Health & Fitness"],
                 [],
+                ["Health & Fitness"],
                 ["solo"],
                 "any",
                 250,
@@ -188,6 +188,29 @@ class WizardTests(unittest.TestCase):
         result = run_wizard(ScriptedPrompter(["continue", "cancel"]), saved, self.settings, self.templates, self.summary)
         self.assertIsNone(result)
 
+    def test_summary_puts_mrr_ranges_between_pricing_and_category(self):
+        rows = describe(
+            {
+                "user_profile": "indie_founder",
+                "pricing_model": "freemium",
+                "revenue_mode": "tracker",
+                "consider_mrr": True,
+                "mrr_ranges": ["$5k - $10k MRR", "$10k - $50k MRR"],
+                "categories": ["Finance"],
+                "developer_types": ["solo"],
+                "platforms": "ios",
+                "max_ratings": 1000,
+                "max_app_age": "any",
+                "last_update": "90d",
+                "target_prospects": 10,
+            }
+        )
+        labels = [label for label, _value in rows]
+        self.assertLess(labels.index("App pricing:"), labels.index("MRR ranges:"))
+        self.assertLess(labels.index("MRR ranges:"), labels.index("Categories:"))
+        self.assertEqual(labels.index("Categories:") - labels.index("App pricing:"), 2)
+        self.assertIn("$5k - $10k MRR", dict(rows)["MRR ranges:"])
+
     def test_mrr_ranges_checkbox_treats_none_and_all_as_unfiltered(self):
         seen = {}
 
@@ -246,8 +269,8 @@ class WizardTests(unittest.TestCase):
         freemium = [
             "_ask_profile",
             "_ask_pricing",
-            "_ask_category",
             "_ask_mrr_ranges",
+            "_ask_category",
             "_ask_developer",
             "_ask_min_ratings",
             "_ask_ratings",
@@ -273,7 +296,7 @@ class WizardTests(unittest.TestCase):
 
     def test_angel_freemium_keeps_mrr_and_asks_the_rating_filters(self):
         prompter = ScriptedPrompter(
-            ["angel_vc", "freemium", ["Finance"], ["< $5k MRR"], ["solo"], "any", 250, "2y", "180d", "start"]
+            ["angel_vc", "freemium", ["< $5k MRR"], ["Finance"], ["solo"], "any", 250, "2y", "180d", "start"]
         )
         result = run_wizard(prompter, self.base, self.settings, self.templates, self.summary)
         self.assertEqual(result["user_profile"], "angel_vc")
@@ -322,7 +345,7 @@ class WizardTests(unittest.TestCase):
 
     def test_agency_freemium_asks_min_and_max_ratings(self):
         prompter = ScriptedPrompter(
-            ["growth_agency", "freemium", ["Productivity"], [], ["agency"], "any", 250, "2y", "180d", "start"]
+            ["growth_agency", "freemium", [], ["Productivity"], ["agency"], "any", 250, "2y", "180d", "start"]
         )
         result = run_wizard(prompter, self.base, self.settings, self.templates, self.summary)
         self.assertEqual(result["user_profile"], "growth_agency")

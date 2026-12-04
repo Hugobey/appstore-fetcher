@@ -83,7 +83,10 @@ def _walk(prompter, state: dict, allow_back: bool, start: int = 0, internal: boo
 
 
 def _steps(state: dict | None = None, internal: bool = False):
-    """Profile, pricing, categories, then MRR only when the pricing model has it.
+    """Profile, pricing, then MRR ranges, then categories.
+
+    MRR is asked only when the pricing model has it. It stays between
+    App pricing and Category.
 
     ICP comes next because the rating caps depend on it. The rating floor,
     rating ceiling, app age, and last update follow for every profile.
@@ -91,9 +94,10 @@ def _steps(state: dict | None = None, internal: bool = False):
     """
     del internal
     state = state or {}
-    steps = [_ask_profile, _ask_pricing, _ask_category]
+    steps = [_ask_profile, _ask_pricing]
     if _pricing_asks_mrr(state):
         steps.append(_ask_mrr_ranges)
+    steps.append(_ask_category)
     steps.extend([
         _ask_developer,
         _ask_min_ratings,
@@ -136,10 +140,9 @@ def _edit_one(prompter, state, templates, internal: bool = False) -> dict | None
     options = [
         ("Your profile", "profile"),
         ("App pricing", "pricing"),
+        ("MRR Ranges", "mrr_ranges"),
         ("Category", "category"),
     ]
-    if _pricing_asks_mrr(state):
-        options.append(("MRR Ranges", "mrr_ranges"))
     options.extend(
         [
             ("ICP", "developer"),
@@ -674,9 +677,9 @@ def describe(state: dict) -> list[tuple[str, str]]:
         ("You:", profile),
         ("App pricing:", pricing or "Not set"),
         ("MRR ranges:", ranges_label),
+        ("Categories:", ", ".join(categories) or "Any"),
         ("ICP:", icp),
         ("Platform:", PLATFORM_LABELS.get(state.get("platforms"), state.get("platforms"))),
-        ("Categories:", ", ".join(categories) or "Any"),
         ("Maximum ratings:", ratings),
     ]
     floor = state.get("min_ratings")
