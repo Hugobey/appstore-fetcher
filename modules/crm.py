@@ -571,7 +571,12 @@ def _row_record(headers: list[str], row: list[str], row_number: int) -> dict | N
     return {
         "row_number": row_number,
         "app_name": app_name,
-        "developer": data.get("Developer") or data.get("Contact", ""),
+        "developer": (
+            data.get("Developer / Seller")
+            or data.get("Developer")
+            or data.get("Seller")
+            or data.get("Contact", "")
+        ),
         "email": data.get("Target Email") or data.get("Contact Email", ""),
         "contact_name": data.get("Contact Name") or data.get("Contact", ""),
         "url": url,

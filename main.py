@@ -18,6 +18,7 @@ from modules.config import (
     revenue_mode_of,
 )
 from modules.crm import GoogleSheetCRM, build_import_row
+from modules.deduplication import DedupIndex
 from modules.sheets_crm import SHEETS_IMPORT_TIP, apply_crm_layout, deals_export_path, write_export_csv
 from modules.enrichment import enrich_lead
 from modules.errors import ApifyError, LicenseError, ProspectingError
@@ -588,9 +589,11 @@ def _scout_then_analyze(
 ):
     """Save qualified leads first. Revenue enrichment starts only after that list is persisted."""
     voice = narrator or Narrator()
-    # Scouting records every accepted app on its index. That must not be the CRM
-    # cache, or the later sheet append treats those new leads as duplicates.
-    crm_index = crm_index.copy()
+    # Frozen picture of the sheet. Scouting must not add new apps to it.
+    # run_index records apps already handled in this session so later categories
+    # do not crawl or price them again.
+    sheet_index = crm_index.copy()
+    run_index = DedupIndex()
     log_path = project_path("logs") / "runs" / f"{run_id}.log"
     # File only. A stderr handler paints over the Rich loading panel.
     run_log = RunLog(run_id, path=None if demo else log_path, console=False)
@@ -635,7 +638,7 @@ def _scout_then_analyze(
         hunt,
         settings,
         scoring,
-        crm_index,
+        sheet_index,
         searcher=searcher,
         enricher=enricher,
         prior=prior,
@@ -647,6 +650,7 @@ def _scout_then_analyze(
         dashboard=dashboard,
         on_saved=on_saved,
         run_log=run_log,
+        run_index=run_index,
     )
     analyzed = analyze_saved(
         store,
@@ -659,6 +663,7 @@ def _scout_then_analyze(
         enabled=revenue_mode_of(targeting) != "skip",
         revenue_mode=revenue_mode_of(targeting),
         mrr_ranges=ranges or None,
+        crm_index=sheet_index,
     )
     _copy_mrr(discovery.qualified, analyzed)
     if ranges:
@@ -686,7 +691,7 @@ def _scout_then_analyze(
             another,
             settings,
             scoring,
-            crm_index,
+            sheet_index,
             searcher=searcher,
             enricher=enricher,
             prior=prior,
@@ -700,6 +705,7 @@ def _scout_then_analyze(
             run_log=run_log,
             follow_up_terms_for_round=chunk,
             qualified_base=len(kept),
+            run_index=run_index,
         )
         _merge_discovery_stats(discovery.stats, extra.stats)
         used.update(str(term).casefold() for term in (extra.stats.get("searched_terms") or []))
@@ -719,6 +725,7 @@ def _scout_then_analyze(
             revenue_mode=revenue_mode_of(targeting),
             mrr_ranges=ranges or None,
             only_pending=True,
+            crm_index=sheet_index,
         )
         _copy_mrr(extra.qualified, fresh)
         if ranges:
@@ -730,6 +737,7 @@ def _scout_then_analyze(
         batch = batch[:room]
         kept.extend(batch)
         seen.update(lead.dedup_id() for lead in batch)
+    kept = [lead for lead in kept if not sheet_index.contains_lead(lead)]
     sheet_saved = len(saved_rows)
     if ranges and crm is not None:
         added, _skipped = crm.append_leads(kept, template, suppressed)

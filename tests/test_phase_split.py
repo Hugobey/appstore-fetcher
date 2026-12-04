@@ -677,7 +677,17 @@ class SheetBatchTests(unittest.TestCase):
                 return [], {"cached": False}
             return list(apps), {"cached": False}
 
+        crawled: list[str] = []
+        base_enrich = demo_enricher(settings)
+
+        def enrich(lead):
+            crawled.append(lead.app_store_id or "")
+            return base_enrich(lead)
+
+        fetched: list[str] = []
+
         def getter(url, headers=None, timeout=None):
+            fetched.append(str(url))
             return SimpleNamespace(status_code=200, text=_owned(url, "$20,000"), url=url)
 
         try:
@@ -688,7 +698,7 @@ class SheetBatchTests(unittest.TestCase):
                 [],
                 index,
                 searcher=search,
-                enricher=demo_enricher(settings),
+                enricher=enrich,
                 itunes_fetcher=demo_itunes,
                 narrator=Narrator(),
                 demo=False,
@@ -705,6 +715,9 @@ class SheetBatchTests(unittest.TestCase):
 
         names = [lead.app_name for lead in discovery.qualified]
         self.assertEqual(names, ["Quiet Focus 1", "Quiet Focus 2"])
+        self.assertNotIn("4000", crawled)
+        self.assertEqual(sorted(crawled), ["4001", "4002"])
+        self.assertTrue(all("4000" not in url for url in fetched))
         self.assertEqual(discovery.stats["saved_during_scout"], 2)
         self.assertEqual(sheet.appends, appends_after_seed + 1)
         self.assertEqual(sheet.reads, reads_after_seed)
@@ -712,6 +725,46 @@ class SheetBatchTests(unittest.TestCase):
         again, skipped = crm.append_leads(discovery.qualified, None, set())
         self.assertEqual((again, skipped), (0, 2))
         self.assertEqual(sheet.appends, appends_after_seed + 1)
+
+    def test_sheet_index_matches_seller_without_scanning_every_row(self):
+        sheet = _CountingSheet()
+        sheet.rows = [[
+            "App Name",
+            "Developer / Seller",
+            "App Store URL",
+            "Platform",
+            "Contact",
+        ], [
+            "Quiet Focus",
+            "Jane Doe",
+            "https://quiet.example",
+            "iOS",
+            "Sam",
+        ]]
+        crm = GoogleSheetCRM(
+            spreadsheet=None,
+            worksheet=sheet,
+            header_row=1,
+            headers=list(sheet.rows[0]),
+        )
+        index, count, _records = crm.load_rows()
+        lead = Lead(
+            platform="ios",
+            app_store_id="4000",
+            app_name="Quiet Focus",
+            developer_name="Jane Doe",
+            app_store_url="https://apps.apple.com/us/app/quiet-focus/id4000",
+        )
+        self.assertEqual(count, 1)
+        self.assertEqual(sheet.reads, 1)
+        self.assertTrue(index.contains_lead(lead))
+        self.assertFalse(index.contains_lead(Lead(
+            platform="ios",
+            app_store_id="4001",
+            app_name="Other Focus",
+            developer_name="Jane Doe",
+            app_store_url="https://apps.apple.com/us/app/other/id4001",
+        )))
 
 
 if __name__ == "__main__":

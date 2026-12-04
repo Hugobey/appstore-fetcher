@@ -240,6 +240,7 @@ def discover(
     run_log=None,
     follow_up_terms_for_round: list[str] | None = None,
     qualified_base: int = 0,
+    run_index: DedupIndex | None = None,
 ) -> Discovery:
     current = today or utc_today()
     stats = empty_stats()
@@ -248,6 +249,7 @@ def discover(
     missing_site: list[Lead] = []
     seen: set[str] = set()
     counted_crm: set[str] = set()
+    handled = run_index if run_index is not None else DedupIndex()
     known_ids = set(crm_index.ids)
     known_urls = set(crm_index.urls)
     known_names = set(crm_index.names)
@@ -381,7 +383,7 @@ def discover(
         _crawl_and_score(
             leads, active, settings, scoring, stats, qualified, missing_email, missing_site,
             enricher, current, minimum_known, itunes_fetcher, voice, target, demo, dashboard,
-            None, mrr_getter, None, _on_qualified,
+            None, mrr_getter, None, _on_qualified, crm_index,
         )
 
     def _replay(bucket: list[Lead], active: dict) -> list[Lead]:
@@ -454,7 +456,7 @@ def discover(
                             known_ids, known_urls, known_names,
                             stats, qualified, missing_email, missing_site, enricher, current, minimum_known,
                             itunes_fetcher, voice, target, demo, dashboard, None, mrr_getter,
-                            deferred_update, deferred_ratings, None, _on_qualified,
+                            deferred_update, deferred_ratings, None, _on_qualified, handled,
                         )
                         return
                     except ApifyError as exc:
@@ -468,7 +470,7 @@ def discover(
                         known_ids, known_urls, known_names,
                         stats, qualified, missing_email, missing_site, enricher, current, minimum_known,
                         itunes_fetcher, voice, target, demo, dashboard, None, mrr_getter,
-                        deferred_update, deferred_ratings, None, _on_qualified,
+                        deferred_update, deferred_ratings, None, _on_qualified, handled,
                     )
 
     def _relax() -> None:
@@ -612,7 +614,7 @@ def discover(
                     known_ids, known_urls, known_names,
                     stats, qualified, missing_email, missing_site, enricher, current, minimum_known,
                     itunes_fetcher, voice, target, demo, dashboard, launch_prefetch, mrr_getter,
-                    deferred_update, deferred_ratings, None, _on_qualified,
+                    deferred_update, deferred_ratings, None, _on_qualified, handled,
                 )
                 break
             except ApifyError as exc:
@@ -645,7 +647,7 @@ def discover(
                 known_ids, known_urls, known_names,
                 stats, qualified, missing_email, missing_site, enricher, current, minimum_known,
                 itunes_fetcher, voice, target, demo, dashboard, launch_prefetch, mrr_getter,
-                deferred_update, deferred_ratings, None, _on_qualified,
+                deferred_update, deferred_ratings, None, _on_qualified, handled,
             )
             index += 1
         else:
@@ -761,6 +763,7 @@ def _consume(
     deferred_ratings: list | None = None,
     on_full=None,
     on_qualified=None,
+    run_index: DedupIndex | None = None,
 ) -> None:
     held_update = deferred_update if deferred_update is not None else []
     held_ratings = deferred_ratings if deferred_ratings is not None else []
@@ -771,18 +774,23 @@ def _consume(
         if lead is None:
             continue
         key = lead.dedup_id()
-        if key in seen or crm_index.contains_lead(lead):
+        # Sheet membership is a hash lookup. It happens before email and MRR.
+        in_crm = _from_crm(lead, known_ids, known_urls, known_names) or crm_index.contains_lead(lead)
+        already_handled = key in seen or (run_index is not None and run_index.contains_lead(lead))
+        if in_crm or already_handled:
             duplicates += 1
-            in_crm = _from_crm(lead, known_ids, known_urls, known_names)
             _emit("duplicate_skipped", lead=lead, reason="already_in_crm" if in_crm else "already_in_run")
             if in_crm and key not in counted_crm:
                 counted_crm.add(key)
                 seen.add(key)
+                if run_index is not None:
+                    run_index.add_lead(lead)
                 stats["discovered"] += 1
                 stats["already_in_crm"] += 1
             continue
         seen.add(key)
-        crm_index.add_lead(lead)
+        if run_index is not None:
+            run_index.add_lead(lead)
         stats["discovered"] += 1
         fresh.append(lead)
         _emit("app_discovered", lead=lead, app_name=lead.app_name, category=keyword)
@@ -837,14 +845,14 @@ def _consume(
     _crawl_and_score(
         candidates, targeting, settings, scoring, stats, qualified, missing_email, missing_site,
         enricher, today, minimum_known, itunes_fetcher, narrator, target, demo, dashboard,
-        on_shortfall, mrr_getter, on_full, on_qualified,
+        on_shortfall, mrr_getter, on_full, on_qualified, crm_index,
     )
 
 
 def _crawl_and_score(
     candidates, targeting, settings, scoring, stats, qualified, missing_email, missing_site,
     enricher, today, minimum_known, itunes_fetcher, narrator, target, demo, dashboard,
-    on_shortfall, mrr_getter, on_full=None, on_qualified=None,
+    on_shortfall, mrr_getter, on_full=None, on_qualified=None, crm_index=None,
 ) -> None:
     """Crawl a wave at a time and save each qualified contact. Revenue waits until scouting finishes."""
 
@@ -876,6 +884,8 @@ def _crawl_and_score(
     pending = list(candidates)
 
     def _guard(lead: Lead) -> None:
+        if crm_index is not None and crm_index.contains_lead(lead):
+            return
         try:
             enricher(lead)
         except Exception as exc:
@@ -1081,6 +1091,7 @@ def analyze_saved(
     revenue_mode: str | None = None,
     mrr_ranges=None,
     only_pending: bool = False,
+    crm_index: DedupIndex | None = None,
 ) -> list[Lead]:
     """Enrich revenue for leads this run already saved.
 
@@ -1094,6 +1105,8 @@ def analyze_saved(
     leads = list(store.load())
     if only_pending:
         leads = [lead for lead in leads if (lead.mrr_status or "pending") == "pending"]
+    if crm_index is not None:
+        leads = [lead for lead in leads if not crm_index.contains_lead(lead)]
     mode = revenue_mode or ("tracker" if enabled else "skip")
     if not enabled or mode == "skip":
         return _skip_revenue_analysis(store, leads, dashboard=dashboard, run_log=run_log)

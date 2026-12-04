@@ -97,7 +97,7 @@ def identity_from_url(url: str | None) -> tuple[str | None, str | None]:
 
 
 class DedupIndex:
-    """In-memory set of prospects already stored or seen in this run."""
+    """Hash index of prospects. Id, URL, and name lookups stay O(1) as the sheet grows."""
 
     def __init__(self) -> None:
         self.ids: set[str] = set()
