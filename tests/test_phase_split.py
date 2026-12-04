@@ -645,6 +645,74 @@ class SheetBatchTests(unittest.TestCase):
         self.assertEqual(sheet.cells, 0)
         self.assertEqual(sheet.rows[1][3], "$10k - $50k MRR")
 
+    def test_leads_accepted_during_scouting_are_still_appended(self):
+        """Discovery used to add accepts onto the CRM index, so the import skipped them."""
+        from main import _scout_then_analyze
+
+        sheet = _CountingSheet()
+        crm = self._crm(sheet)
+        crm.append_leads([_sheet_lead(4000, "Quiet Focus 0")], None, set())
+        index, count, _records = crm.load_rows()
+        self.assertEqual(count, 1)
+        self.assertIs(index, crm._index)
+        reads_after_seed = sheet.reads
+        appends_after_seed = sheet.appends
+
+        settings = _settings()
+        scoring = load_scoring(settings)
+        targeting = _targeting(
+            2,
+            mrr_ranges=["$10k - $50k MRR"],
+            consider_mrr=True,
+            revenue_mode="tracker",
+        )
+        apps = _clones(3, start=4000)
+        for item in apps:
+            item["hasInAppPurchases"] = True
+            item["price"] = 0
+            item["userRatingCount"] = 60
+
+        def search(_platform, _keyword, _country, page=1):
+            if page > 1:
+                return [], {"cached": False}
+            return list(apps), {"cached": False}
+
+        def getter(url, headers=None, timeout=None):
+            return SimpleNamespace(status_code=200, text=_owned(url, "$20,000"), url=url)
+
+        try:
+            discovery = _scout_then_analyze(
+                targeting,
+                settings,
+                scoring,
+                [],
+                index,
+                searcher=search,
+                enricher=demo_enricher(settings),
+                itunes_fetcher=demo_itunes,
+                narrator=Narrator(),
+                demo=False,
+                dashboard=None,
+                crm=crm,
+                run_id="sheet-import-test",
+                store=RunStore("sheet-import-test"),
+                mrr_getter=getter,
+            )
+        finally:
+            log_path = Path(__file__).resolve().parents[1] / "logs" / "runs" / "sheet-import-test.log"
+            if log_path.exists():
+                log_path.unlink()
+
+        names = [lead.app_name for lead in discovery.qualified]
+        self.assertEqual(names, ["Quiet Focus 1", "Quiet Focus 2"])
+        self.assertEqual(discovery.stats["saved_during_scout"], 2)
+        self.assertEqual(sheet.appends, appends_after_seed + 1)
+        self.assertEqual(sheet.reads, reads_after_seed)
+        self.assertEqual(len(sheet.rows), 4)
+        again, skipped = crm.append_leads(discovery.qualified, None, set())
+        self.assertEqual((again, skipped), (0, 2))
+        self.assertEqual(sheet.appends, appends_after_seed + 1)
+
 
 if __name__ == "__main__":
     unittest.main()

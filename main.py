@@ -588,6 +588,9 @@ def _scout_then_analyze(
 ):
     """Save qualified leads first. Revenue enrichment starts only after that list is persisted."""
     voice = narrator or Narrator()
+    # Scouting records every accepted app on its index. That must not be the CRM
+    # cache, or the later sheet append treats those new leads as duplicates.
+    crm_index = crm_index.copy()
     log_path = project_path("logs") / "runs" / f"{run_id}.log"
     # File only. A stderr handler paints over the Rich loading panel.
     run_log = RunLog(run_id, path=None if demo else log_path, console=False)
@@ -810,7 +813,13 @@ def _review(discovery, crm, templates, settings, prompter, session, session_path
         dashboard.focus(5, f"Writing {len(leads)} leads to the CRM...")
     _apply_saved_layout(crm)
     added, skipped = crm.append_leads(leads, template, suppressed)
-    print(f"Appended {added} prospect(s). Skipped {skipped} already in the CRM. Existing rows were not changed.")
+    if added == 0 and skipped and saved_during_scout:
+        print(
+            f"{skipped} prospect(s) are already in the CRM from this scouting run. "
+            "Existing rows were not changed."
+        )
+    else:
+        print(f"Appended {added} prospect(s). Skipped {skipped} already in the CRM. Existing rows were not changed.")
     if dashboard is not None:
         dashboard.remember_save(leads)
         dashboard.saved = added

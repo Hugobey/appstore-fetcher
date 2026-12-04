@@ -124,6 +124,14 @@ class DedupIndex:
     def add_lead(self, lead: Lead) -> None:
         self.add(lead.platform, lead.app_store_id, lead.app_store_url, lead.app_name, lead.developer_name)
 
+    def copy(self) -> "DedupIndex":
+        """A separate index. Scouting can record accepts here without marking them as sheet rows."""
+        clone = DedupIndex()
+        clone.ids = set(self.ids)
+        clone.urls = set(self.urls)
+        clone.names = set(self.names)
+        return clone
+
     def contains(
         self,
         platform: str | None,

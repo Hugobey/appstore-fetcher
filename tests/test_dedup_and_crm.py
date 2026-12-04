@@ -105,6 +105,17 @@ class DedupTests(unittest.TestCase):
         index.add_lead(lead)
         self.assertTrue(index.contains_lead(lead))
 
+    def test_copy_does_not_share_later_accepts(self):
+        index = DedupIndex()
+        stored = Lead(platform="ios", app_store_id="5", app_store_url="https://apps.apple.com/us/app/id5")
+        index.add_lead(stored)
+        scout = index.copy()
+        fresh = Lead(platform="ios", app_store_id="6", app_store_url="https://apps.apple.com/us/app/id6")
+        scout.add_lead(fresh)
+        self.assertTrue(scout.contains_lead(stored))
+        self.assertTrue(scout.contains_lead(fresh))
+        self.assertFalse(index.contains_lead(fresh))
+
 
 class CrmShapeTests(unittest.TestCase):
     def test_header_detection_and_migration_keep_contacts(self):
