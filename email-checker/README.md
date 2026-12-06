@@ -17,9 +17,9 @@ The local disposable list is the CC0 blocklist from [disposable-email-domains](h
 
 ## Mailbox check
 
-Addresses that pass the local checks are sent a short delivery check through [Proton Mail Bridge](https://proton.me/mail/bridge). Bridge listens on this computer and sends from the Proton account. The checker does not open port 25.
+Addresses that pass the local checks are sent a short delivery check from Proton Mail. The checker opens Proton Mail in Chrome and uses the sign-in saved on this computer. The first time, sign in in that window. The checker does not open port 25.
 
-Copy `credentials/proton-bridge.example.json` to `credentials/proton-bridge.json` and put in the Bridge username and SMTP password. The password is the Bridge password, and the file stays out of git. A valid mailbox receives the check. An invalid reply removes the address. A relay or policy refusal keeps it. When the check or the search selection finishes, the delivery checks and their bounce notices are deleted from Proton.
+[Proton Mail Bridge](https://proton.me/mail/bridge) is used instead when `credentials/proton-bridge.json` exists. Copy `credentials/proton-bridge.example.json` and put in the Bridge username and SMTP password. That file stays out of git. A valid mailbox receives the check. An invalid reply removes the address. A relay or policy refusal keeps it. When the check or the search selection finishes, the delivery checks and their bounce notices are deleted from Proton.
 
 `wait_seconds` is how long the checker listens for that reply. `EMAIL_CHECKER_PROTON=0` skips the send. `EMAIL_CHECKER_PROTON_WAIT` overrides the wait.
 

@@ -16,4 +16,5 @@ exports/
 helix
 web/node_modules/
 email-checker/node_modules/
+email-checker/.proton-session/
 web/dist/

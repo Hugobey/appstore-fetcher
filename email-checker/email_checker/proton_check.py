@@ -74,9 +74,14 @@ def mode() -> str:
     flag = os.environ.get("EMAIL_CHECKER_PROTON", "").strip()
     if "unittest" in sys.modules and _FORCED is not True and flag != "1":
         return "off"
-    if load_config() is None:
+    if load_config() is None and _chrome_path() is None:
         return "missing"
     return "on"
+
+
+def _chrome_path() -> str | None:
+    from email_checker.proton_web import chrome_path
+    return chrome_path()
 
 
 def load_config() -> dict | None:
@@ -140,7 +145,11 @@ def clear_checks(*, deleter=None) -> int:
             removed = int(deleter(token) or 0)
         else:
             config = load_config()
-            removed = 0 if config is None else _imap_delete(config, token)
+            if config is None:
+                from email_checker.proton_web import clear_messages
+                removed = clear_messages(token)
+            else:
+                removed = _imap_delete(config, token)
     except Exception:
         raise
     else:
@@ -175,7 +184,10 @@ def _probe(address: str, sender, reader, wait: float | None, config: dict | None
     global _TOKEN
     cfg = config if config is not None else load_config()
     if cfg is None and sender is None:
-        return "unknown"
+        if not _TOKEN:
+            _TOKEN = _new_token()
+        from email_checker.proton_web import check_address
+        return check_address(address, _TOKEN, _wait_seconds(None, wait))
     if not _TOKEN:
         _TOKEN = _new_token()
     token = _TOKEN

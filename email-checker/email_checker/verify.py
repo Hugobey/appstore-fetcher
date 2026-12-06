@@ -81,7 +81,10 @@ def check_address(
             "proton_unconfigured",
             "Proton is not connected, so no delivery check was sent. The address was kept.",
         )
-    _tell(progress, "Sending a delivery check through Proton.")
+    if proton is None and _bridge_ready() is False:
+        _tell(progress, "Opening Proton Mail. Sign in if the window asks.")
+    else:
+        _tell(progress, "Sending a delivery check through Proton.")
     try:
         verdict = _proton_status(address, proton)
     except Exception as exc:
@@ -99,6 +102,11 @@ def _proton_mode() -> str:
     return mode()
 
 
+def _bridge_ready() -> bool:
+    from email_checker.proton_check import load_config
+    return load_config() is not None
+
+
 def _proton_status(address: str, proton) -> str:
     checker = proton
     if checker is None:
@@ -106,7 +114,7 @@ def _proton_status(address: str, proton) -> str:
         checker = probe_address
     verdict = checker(address)
     text = str(getattr(verdict, "status", verdict) or "").strip().lower()
-    if text in {"ok", "reject", "unknown"}:
+    if text in {"ok", "reject", "signin", "unknown"}:
         return text
     return "unknown"
 
@@ -122,6 +130,13 @@ def _from_proton(address: str, status: str) -> EmailCheck:
         )
     if status == "reject":
         return EmailCheck(address, False, "proton_reject", "Proton reported that this mailbox does not exist.")
+    if status == "signin":
+        return EmailCheck(
+            address,
+            True,
+            "proton_signin",
+            "Sign in to Proton Mail in the browser window. The address was kept.",
+        )
     return EmailCheck(address, True, "proton_unchecked", "Proton did not answer. The address was kept.")
 
 

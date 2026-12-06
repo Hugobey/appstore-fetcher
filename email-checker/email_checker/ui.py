@@ -116,6 +116,8 @@ def _labels(result) -> tuple[str, str]:
         return "Kept", "could not check"
     if reason == "proton_unconfigured":
         return "Kept", "Proton is not connected"
+    if reason == "proton_signin":
+        return "Kept", "sign in to Proton"
     if reason == "proton_reject":
         return "Dropped", "no mailbox"
     if result.ok:

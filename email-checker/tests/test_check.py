@@ -76,6 +76,14 @@ class EmailCheckTests(unittest.TestCase):
         )
         self.assertTrue(quiet.ok)
         self.assertEqual(quiet.reason, "proton_unchecked")
+        signin = check_address(
+            "ada@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=empty,
+            proton=lambda _address: "signin",
+        )
+        self.assertTrue(signin.ok)
+        self.assertEqual(signin.reason, "proton_signin")
 
     def test_a_disposable_address_is_not_sent(self):
         def explode(_address):
