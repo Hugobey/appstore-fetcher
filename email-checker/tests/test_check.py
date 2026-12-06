@@ -77,6 +77,21 @@ class EmailCheckTests(unittest.TestCase):
         self.assertTrue(limited.ok)
         self.assertEqual(limited.reason, "clearout_limit")
 
+    def test_a_rejected_page_check_keeps_the_address(self):
+        def reject(_address):
+            raise RuntimeError("Invalid input data")
+
+        result = check_address(
+            "ada@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=frozenset(),
+            page=reject,
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual(result.reason, "clearout_unavailable")
+        self.assertNotIn("Invalid input", result.detail)
+        self.assertIn("kept", result.detail.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -105,7 +105,7 @@ Broad category words tend to return popular apps first. The default keyword list
 
 For a developer website the tool fetches the homepage, `/contact`, `/privacy`, `/privacy-policy`, `/terms`, and a few contact links found on those pages. It reads `robots.txt` and skips disallowed URLs. A failed robots fetch is logged and only a small page set is tried. HTTP 401, 403, and 429 stop that site. Redirects are checked manually, and private, local, and non-global addresses are refused.
 
-Emails come only from `mailto:` links, visible text, obfuscated `name [at] domain [dot] com` text, and Cloudflare `data-cfemail` values that decode to a real address. Addresses are not guessed. `noreply` addresses are dropped. Each remaining address goes through the email checker in `email-checker/`. A malformed address, a disposable domain, or a domain that does not accept mail is removed. When nothing valid remains, the lead stays out of the qualified list. Sample addresses on `.example`, `.test`, `.invalid`, and `.localhost` are kept. Support and general mailboxes stay. A founder label requires nearby founder or CEO language plus a non-generic mailbox, or a solo developer's full name matching the mailbox (first name alone is not enough). Support and general mailboxes are labeled from the local part. No email leaves the prospect available with status `Missing email`. Addresses that are not already known to be disposable are then opened on https://clearout.io/disposable-email-checker in Chrome. A disposable result is removed. Run `email-checker/check` to inspect one address.
+Emails come only from `mailto:` links, visible text, obfuscated `name [at] domain [dot] com` text, and Cloudflare `data-cfemail` values that decode to a real address. Addresses are not guessed. `noreply` addresses are dropped. Each remaining address goes through the email checker in `email-checker/`. A malformed address, a disposable domain, or a domain that does not accept mail is removed. When nothing valid remains, the lead stays out of the qualified list. Sample addresses on `.example`, `.test`, `.invalid`, and `.localhost` are kept. Support and general mailboxes stay. A founder label requires nearby founder or CEO language plus a non-generic mailbox, or a solo developer's full name matching the mailbox (first name alone is not enough). Support and general mailboxes are labeled from the local part. No email leaves the prospect available with status `Missing email`. Addresses that are not already known to be disposable are then opened on https://clearout.io/disposable-email-checker in Chrome. A disposable result is removed. Run `./check-email` to inspect one address.
 
 ## Outreach
 
@@ -144,6 +144,7 @@ Logs go to `logs/prospecting.log` only, so the wizard stays readable. Known fail
 
 ```text
 fetch                   short command; runs main.py with the project virtualenv
+check-email             asks for one address and checks it
 main.py                 commands and the daily run
 config/targeting.json   last confirmed wizard answers
 config/settings.json    sheet, actors, keywords, limits

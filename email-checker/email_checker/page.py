@@ -20,6 +20,7 @@ _LOCK = threading.Lock()
 _WORKER: subprocess.Popen[str] | None = None
 _LIMITED = False
 _ERR: list[str] = []
+_PROGRESS = None
 
 
 def chrome_path() -> str:
@@ -38,10 +39,13 @@ def chrome_path() -> str:
     raise RuntimeError("Install Google Chrome or set CHROME_PATH to use the Clearout page.")
 
 
-def ask_page(address: str) -> str:
-    """Return yes, no, limit, or error."""
-    global _LIMITED
+def ask_page(address: str, progress=None) -> str:
+    """Return yes, no, or limit. A page failure raises RuntimeError."""
+    global _LIMITED, _PROGRESS
     with _LOCK:
+        _PROGRESS = progress
+        if progress is not None:
+            progress("Opening Clearout's disposable checker in Chrome.")
         if _LIMITED:
             return "limit"
         worker = _worker()
@@ -95,6 +99,11 @@ def _worker() -> subprocess.Popen[str]:
 
 def _drain(pipe) -> None:
     for line in pipe:
+        if line.startswith("STATUS "):
+            callback = _PROGRESS
+            if callback is not None:
+                callback(line[7:].strip())
+            continue
         _ERR.append(line)
         del _ERR[:-20]
 

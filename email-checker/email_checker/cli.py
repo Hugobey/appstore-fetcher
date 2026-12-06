@@ -1,22 +1,33 @@
-"""Command line for checking one or more addresses on the Clearout page."""
+"""Command line for checking one address on the Clearout page."""
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import sys
 
+from email_checker.ui import Loader, ask_prompt, color_on, header, paint, verdict_lines
+from email_checker.ui import MIST
 from email_checker.verify import check_address
 
-USAGE = """Usage: check [--json] [--show] address [address ...]
+USAGE = """Usage: check-email [--json] [--show] [address]
 
-Check each address, then open https://clearout.io/disposable-email-checker
-in Chrome and read whether the page calls it disposable.
+Asks for an address, then checks it.
+The slow step opens https://clearout.io/disposable-email-checker in Chrome.
 --show leaves the Chrome window visible.
+--json prints one JSON object and skips the question when an address is given.
 """
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    input_fn=None,
+    isatty: bool | None = None,
+    check=None,
+    show_status: bool | None = None,
+) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     as_json = False
     addresses: list[str] = []
@@ -33,17 +44,71 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         else:
             addresses.append(arg.strip())
+    interactive = sys.stdin.isatty() and sys.stdout.isatty() if isatty is None else isatty
+    colored = color_on(interactive) and not as_json
     if not addresses:
-        print(USAGE.strip(), file=sys.stderr)
-        return 2
-    os.environ["EMAIL_CHECKER_PAGE"] = "1"
-    rows = [_row(check_address(address)) for address in addresses]
+        if not interactive:
+            print(USAGE.strip(), file=sys.stderr)
+            return 2
+        if not as_json:
+            print(header(colored))
+            print(paint("Disposable addresses are removed from the list.", MIST, colored))
+            print()
+        typed = (input_fn or input)(ask_prompt(colored)).strip()
+        if not typed:
+            print("Enter an email address.", file=sys.stderr)
+            return 2
+        addresses.append(typed)
+    elif interactive and not as_json:
+        print(header(colored))
+        print()
+    if check is None:
+        os.environ["EMAIL_CHECKER_PAGE"] = "1"
+    checker = check or check_address
+    status_on = (interactive and not as_json) if show_status is None else show_status
+    rows = []
+    exit_code = 0
+    try:
+        for address in addresses:
+            result = _check(checker, address, status_on)
+            row = _row(result)
+            rows.append(row)
+            if not row["ok"]:
+                exit_code = 1
+            if not as_json and interactive:
+                print("\n".join(verdict_lines(result, colored=colored)))
+                print()
+            elif not as_json:
+                print(f"{row['address']}\t{row['verdict']}\t{row['reason']}\t{row['detail']}")
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        return 130
     if as_json:
-        print(json.dumps(rows, indent=2))
-    else:
-        for row in rows:
-            print(f"{row['address']}\t{row['verdict']}\t{row['reason']}\t{row['detail']}")
-    return 0 if all(row["ok"] for row in rows) else 1
+        payload = rows[0] if len(rows) == 1 else rows
+        print(json.dumps(payload, indent=2))
+    return exit_code
+
+
+def _check(checker, address: str, status_on: bool):
+    loader = Loader("Checking the address.", enabled=status_on)
+
+    def progress(message: str) -> None:
+        loader.update(message)
+
+    with loader:
+        if _accepts_progress(checker):
+            return checker(address, progress=progress)
+        return checker(address)
+
+
+def _accepts_progress(checker) -> bool:
+    try:
+        signature = inspect.signature(checker)
+    except (TypeError, ValueError):
+        return False
+    if any(param.kind is inspect.Parameter.VAR_KEYWORD for param in signature.parameters.values()):
+        return True
+    return "progress" in signature.parameters
 
 
 def _row(result) -> dict:

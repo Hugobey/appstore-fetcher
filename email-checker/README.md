@@ -21,21 +21,22 @@ Addresses that pass the local checks are typed into [Clearout's disposable email
 
 The page has a daily limit. When it says the limit is reached, the address is kept and the checker says `clearout_limit`. Later addresses in the same run do not keep clicking the page.
 
+From the MobileGems folder:
+
 ```bash
 cd email-checker
 npm install
 cd ..
-.venv/bin/python email-checker/check ada@studio.com
-.venv/bin/python email-checker/check --show ada@studio.com
+./check-email
 ```
 
-`--show` leaves the Chrome window visible. Set `CHROME_PATH` if Chrome is not in the usual place.
+The command asks for the address, then shows what it is doing. `--show` leaves the Chrome window visible. Set `CHROME_PATH` if Chrome is not in the usual place.
 
 ## Run it alone
 
 ```bash
 .venv/bin/python -m pip install -r email-checker/requirements.txt
-.venv/bin/python email-checker/check person@example.com
+./check-email
 ```
 
 Exit code 0 means every address was kept. Exit code 1 means at least one was dropped.

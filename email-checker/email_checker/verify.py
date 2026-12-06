@@ -46,22 +46,27 @@ def check_address(
     lookup=None,
     domains: frozenset[str] | None = None,
     page=None,
+    progress=None,
 ) -> EmailCheck:
     """Return ok=False when the address should leave the final list."""
     address = (value or "").strip().lower()
+    _tell(progress, "Checking the address format.")
     if not _syntax_ok(address):
         return EmailCheck(address, False, "syntax", "The address is not a usable email.")
     domain = address.rsplit("@", 1)[1]
     tld = domain.rsplit(".", 1)[-1]
     if tld in _RESERVED_TLDS:
         return EmailCheck(address, True, "reserved", "Documentation domain. Kept for sample data.")
+    _tell(progress, "Checking the disposable-domain list.")
     if is_disposable(domain, domains):
         return EmailCheck(address, False, "disposable", "The domain is a disposable mailbox provider.")
+    _tell(progress, "Checking whether the domain accepts mail.")
     status = (lookup or lookup_mail)(domain)
     local = _from_dns(address, status)
     if not local.ok:
         return local
-    verdict, problem = _page_verdict(address, page)
+    _tell(progress, "Opening Clearout's disposable checker in Chrome.")
+    verdict, problem = _page_verdict(address, page, progress)
     if verdict == "yes":
         return EmailCheck(address, False, "disposable", "Clearout's disposable email checker says this address is disposable.")
     if verdict == "no":
@@ -69,8 +74,20 @@ def check_address(
     if verdict == "limit":
         return EmailCheck(address, True, "clearout_limit", "Clearout's disposable email checker reached its daily limit. The address was kept.")
     if verdict == "error":
-        return EmailCheck(address, True, "clearout_unavailable", problem or "The Clearout page did not return a result. The address was kept.")
+        return EmailCheck(address, True, "clearout_unavailable", _page_problem(problem))
     return local
+
+
+def _tell(progress, message: str) -> None:
+    if progress is not None:
+        progress(message)
+
+
+def _page_problem(problem: str) -> str:
+    text = (problem or "").strip()
+    if "invalid input" in text.lower():
+        return "Clearout's page could not check this address. The address was kept."
+    return text or "The Clearout page did not return a result. The address was kept."
 
 
 def _from_dns(address: str, status: str) -> EmailCheck:
@@ -83,7 +100,7 @@ def _from_dns(address: str, status: str) -> EmailCheck:
     return EmailCheck(address, False, "no_mail", "The domain does not accept mail.")
 
 
-def _page_verdict(address: str, page) -> tuple[str | None, str]:
+def _page_verdict(address: str, page, progress=None) -> tuple[str | None, str]:
     if page is False:
         return None, ""
     checker = page
@@ -93,7 +110,10 @@ def _page_verdict(address: str, page) -> tuple[str | None, str]:
         from email_checker.page import ask_page
         checker = ask_page
     try:
-        verdict = checker(address)
+        try:
+            verdict = checker(address, progress=progress)
+        except TypeError:
+            verdict = checker(address)
     except Exception as exc:
         return "error", str(exc)
     if verdict in {"yes", "no", "limit", "error"}:
