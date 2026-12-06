@@ -1,0 +1,9 @@
+{
+  "name": "email-checker",
+  "private": true,
+  "type": "module",
+  "description": "Check one address on the Clearout disposable email page.",
+  "dependencies": {
+    "puppeteer-core": "^24.43.1"
+  }
+}

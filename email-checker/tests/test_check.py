@@ -4,7 +4,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from email_checker.clearout import interpret
 from email_checker.disposable import is_disposable
 from email_checker.verify import check_address
 
@@ -51,12 +50,32 @@ class EmailCheckTests(unittest.TestCase):
             self.assertFalse(result.ok, status)
             self.assertEqual(result.reason, status)
 
-    def test_clearout_override_is_explicit(self):
-        self.assertEqual(interpret({"data": {"safe_to_send": "no"}}), "reject")
-        self.assertEqual(interpret({"data": {"safe_to_send": "yes"}}), "accept")
-        self.assertEqual(interpret({"data": {"safe_to_send": "risky"}}), None)
-        self.assertEqual(interpret({"data": {"disposable": "yes", "safe_to_send": "yes"}}), "reject")
-        self.assertIsNone(interpret({"status": "failed"}))
+    def test_the_clearout_page_can_drop_or_keep_an_address(self):
+        empty = frozenset()
+        dropped = check_address(
+            "ada@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=empty,
+            page=lambda _address: "yes",
+        )
+        self.assertFalse(dropped.ok)
+        self.assertEqual(dropped.reason, "disposable")
+        kept = check_address(
+            "ada@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=empty,
+            page=lambda _address: "no",
+        )
+        self.assertTrue(kept.ok)
+        self.assertEqual(kept.reason, "clearout_page")
+        limited = check_address(
+            "ada@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=empty,
+            page=lambda _address: "limit",
+        )
+        self.assertTrue(limited.ok)
+        self.assertEqual(limited.reason, "clearout_limit")
 
 
 if __name__ == "__main__":

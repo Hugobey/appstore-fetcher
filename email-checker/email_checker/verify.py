@@ -1,14 +1,17 @@
 """Decide whether an address is usable on a prospect list.
 
-A search should drop addresses that are malformed, disposable, or hosted on a
-domain that does not accept mail. A DNS timeout is not proof the address is
-bad, so that address stays. Documentation domains (.example, .test, .invalid,
-.localhost) stay as well, so sample runs do not need a public mailbox.
+A search drops addresses that are malformed, disposable, or hosted on a domain
+that does not accept mail. Disposable addresses the local list does not already
+know are checked on https://clearout.io/disposable-email-checker in Chrome.
+A DNS timeout is not proof the address is bad, so that address stays.
+Documentation domains (.example, .test, .invalid, .localhost) stay as well.
 """
 
 from __future__ import annotations
 
+import os
 import re
+import sys
 from dataclasses import dataclass
 
 from email_checker.disposable import is_disposable
@@ -27,11 +30,22 @@ class EmailCheck:
     detail: str = ""
 
 
+def use_page() -> bool:
+    """The search and the CLI open the Clearout page. Unit tests do not."""
+    flag = os.environ.get("EMAIL_CHECKER_PAGE", "").strip()
+    if flag == "0":
+        return False
+    if flag == "1":
+        return True
+    return "unittest" not in sys.modules
+
+
 def check_address(
     value: str,
     *,
     lookup=None,
     domains: frozenset[str] | None = None,
+    page=None,
 ) -> EmailCheck:
     """Return ok=False when the address should leave the final list."""
     address = (value or "").strip().lower()
@@ -44,6 +58,22 @@ def check_address(
     if is_disposable(domain, domains):
         return EmailCheck(address, False, "disposable", "The domain is a disposable mailbox provider.")
     status = (lookup or lookup_mail)(domain)
+    local = _from_dns(address, status)
+    if not local.ok:
+        return local
+    verdict, problem = _page_verdict(address, page)
+    if verdict == "yes":
+        return EmailCheck(address, False, "disposable", "Clearout's disposable email checker says this address is disposable.")
+    if verdict == "no":
+        return EmailCheck(address, True, "clearout_page", "Clearout's disposable email checker says this address is not disposable.")
+    if verdict == "limit":
+        return EmailCheck(address, True, "clearout_limit", "Clearout's disposable email checker reached its daily limit. The address was kept.")
+    if verdict == "error":
+        return EmailCheck(address, True, "clearout_unavailable", problem or "The Clearout page did not return a result. The address was kept.")
+    return local
+
+
+def _from_dns(address: str, status: str) -> EmailCheck:
     if status in {"mx", "a"}:
         return EmailCheck(address, True, status, "The domain accepts mail.")
     if status == "unknown":
@@ -51,6 +81,24 @@ def check_address(
     if status in _REJECT_DNS:
         return EmailCheck(address, False, status, "The domain does not accept mail.")
     return EmailCheck(address, False, "no_mail", "The domain does not accept mail.")
+
+
+def _page_verdict(address: str, page) -> tuple[str | None, str]:
+    if page is False:
+        return None, ""
+    checker = page
+    if checker is None:
+        if not use_page():
+            return None, ""
+        from email_checker.page import ask_page
+        checker = ask_page
+    try:
+        verdict = checker(address)
+    except Exception as exc:
+        return "error", str(exc)
+    if verdict in {"yes", "no", "limit", "error"}:
+        return verdict, ""
+    return "error", "The Clearout page returned an unexpected result."
 
 
 def _syntax_ok(address: str) -> bool:
