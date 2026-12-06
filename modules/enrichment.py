@@ -6,14 +6,21 @@ import ipaddress
 import logging
 import re
 import socket
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
 import requests
 from bs4 import BeautifulSoup
 
+_CHECKER_ROOT = Path(__file__).resolve().parents[1] / "email-checker"
+if str(_CHECKER_ROOT) not in sys.path:
+    sys.path.insert(0, str(_CHECKER_ROOT))
+
+from email_checker import check_address
 from modules.models import EmailFound, Lead
 
 LOGGER = logging.getLogger("prospecting.enrichment")
@@ -478,10 +485,22 @@ def _crawl_origin(
         for address in kept:
             if address in known:
                 continue
+            if not _checked(lead, address):
+                continue
             known.add(address)
             email_type, evidence = classify_email(address, text, lead.developer_name, lead.developer_type)
             emails.append(EmailFound(address, email_type, final_url or page, evidence))
     return fetched_any, blocked_pages, errors, contact_page, contact_name
+
+
+def _checked(lead: Lead, address: str) -> bool:
+    """Keep an address the email checker accepts. Count the ones it drops."""
+    result = check_address(address)
+    if result.ok:
+        return True
+    lead.rejected_email_count = int(lead.rejected_email_count or 0) + 1
+    LOGGER.info("Email check dropped %s (%s).", address, result.reason)
+    return False
 
 
 def attach_listing_emails(lead: Lead) -> None:
@@ -497,6 +516,8 @@ def attach_listing_emails(lead: Lead) -> None:
     for address in extract_emails(blob):
         if address in known:
             continue
+        if not _checked(lead, address):
+            continue
         known.add(address)
         email_type, evidence = classify_email(address, blob, lead.developer_name, lead.developer_type or "unknown")
         lead.emails.append(EmailFound(address, email_type, "App Store listing", evidence))
@@ -504,6 +525,7 @@ def attach_listing_emails(lead: Lead) -> None:
 
 def enrich_lead(lead: Lead, settings: dict, *, fetcher=None, sleep=time.sleep, public_check=is_public_url) -> Lead:
     """Crawl a few public pages on the seller site and, when needed, the support site."""
+    lead.emails = [item for item in lead.emails if _checked(lead, item.address)]
     attach_listing_emails(lead)
     config = settings.get("enrichment") or {}
     user_agent = config.get("user_agent") or "AppProspectingCLI/1.0"

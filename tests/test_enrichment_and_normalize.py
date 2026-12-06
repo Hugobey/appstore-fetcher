@@ -288,6 +288,53 @@ class EnrichmentTests(unittest.TestCase):
         self.assertEqual(lead.enrichment_status, "ok")
         self.assertEqual(lead.primary_email.address, "contact@indie.example")
 
+    def test_a_disposable_address_is_dropped_and_a_later_one_is_kept(self):
+        settings = load_settings()
+        pages = {
+            "https://habits.example": (200, "<p>person@mailinator.com</p>", "https://habits.example"),
+            "https://habits.example/contact": (200, "<p>support@habits.example</p>", "https://habits.example/contact"),
+        }
+
+        def fetch(url):
+            if url.endswith("/robots.txt"):
+                return 404, None, url
+            return pages.get(url.split("?")[0].rstrip("/"), (404, None, url))
+
+        lead = Lead(
+            platform="ios",
+            app_store_id="8",
+            app_name="Habits",
+            developer_website="https://habits.example",
+            developer_type="solo",
+        )
+        enrich_lead(lead, settings, fetcher=fetch, sleep=lambda _s: None, public_check=lambda _url: True)
+        self.assertEqual([item.address for item in lead.emails], ["support@habits.example"])
+        self.assertGreaterEqual(lead.rejected_email_count, 1)
+
+    def test_only_an_invalid_address_leaves_the_lead_off_the_contact_list(self):
+        settings = load_settings()
+        pages = {
+            "https://habits.example": (200, "<p>person@mailinator.com</p>", "https://habits.example"),
+        }
+
+        def fetch(url):
+            if url.endswith("/robots.txt"):
+                return 404, None, url
+            return pages.get(url.split("?")[0].rstrip("/"), (404, None, url))
+
+        lead = Lead(
+            platform="ios",
+            app_store_id="8",
+            app_name="Habits",
+            developer_website="https://habits.example",
+            developer_type="solo",
+            description="Reach us at gone@guerrillamail.com",
+        )
+        enrich_lead(lead, settings, fetcher=fetch, sleep=lambda _s: None, public_check=lambda _url: True)
+        self.assertEqual(lead.emails, [])
+        self.assertGreaterEqual(lead.rejected_email_count, 1)
+        self.assertEqual(lead.enrichment_status, "no_email")
+
     def test_a_store_listing_email_is_kept_when_there_is_no_site(self):
         lead = Lead(
             platform="ios",
