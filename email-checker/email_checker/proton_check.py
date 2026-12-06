@@ -12,6 +12,7 @@ import imaplib
 import json
 import os
 import smtplib
+import socket
 import ssl
 import sys
 import threading
@@ -52,6 +53,7 @@ _POLICY = (
     "policy rejection",
 )
 _FOLDERS = ("INBOX", "Sent", "Sent Items", "Spam")
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
 
 class RecipientRejected(Exception):
@@ -112,6 +114,22 @@ def load_config() -> dict | None:
         return None
 
 
+def bridge_listening(config: dict | None = None) -> bool:
+    """True when Proton Mail Bridge accepts a local SMTP connection."""
+    cfg = config if config is not None else load_config()
+    if not cfg:
+        return False
+    host = str(cfg.get("smtp_host") or "")
+    if host.strip("[]").lower() not in _LOOPBACK:
+        return True
+    try:
+        sock = socket.create_connection((host, int(cfg["smtp_port"])), timeout=0.4)
+    except (OSError, TypeError, ValueError):
+        return False
+    sock.close()
+    return True
+
+
 def probe_address(
     address: str,
     *,
@@ -145,11 +163,11 @@ def clear_checks(*, deleter=None) -> int:
             removed = int(deleter(token) or 0)
         else:
             config = load_config()
-            if config is None:
+            if config is not None and bridge_listening(config):
+                removed = _imap_delete(config, token)
+            else:
                 from email_checker.proton_web import clear_messages
                 removed = clear_messages(token)
-            else:
-                removed = _imap_delete(config, token)
     except Exception:
         raise
     else:
@@ -183,7 +201,9 @@ def notice_rejects(raw: bytes, token: str, address: str) -> bool:
 def _probe(address: str, sender, reader, wait: float | None, config: dict | None) -> str:
     global _TOKEN
     cfg = config if config is not None else load_config()
-    if cfg is None and sender is None:
+    if sender is None and not bridge_listening(cfg):
+        if _chrome_path() is None:
+            raise RuntimeError("Proton Mail Bridge is not running.")
         if not _TOKEN:
             _TOKEN = _new_token()
         from email_checker.proton_web import check_address

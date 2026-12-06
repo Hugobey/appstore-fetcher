@@ -1,5 +1,6 @@
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -122,6 +123,53 @@ class ProtonCheckTests(unittest.TestCase):
             raise AssertionError("nothing was sent")
 
         self.assertEqual(proton_check.clear_checks(deleter=deleter), 0)
+
+    def test_a_closed_bridge_uses_the_mail_window(self):
+        calls = []
+
+        def fake_check(address, token, wait):
+            calls.append((address, token, wait))
+            return "signin"
+
+        with (
+            mock.patch.object(proton_check, "bridge_listening", return_value=False),
+            mock.patch("email_checker.proton_web.check_address", fake_check),
+        ):
+            status = proton_check.probe_address("ada@studio.com", wait=0, config=CONFIG)
+        self.assertEqual(status, "signin")
+        self.assertEqual(calls[0][0], "ada@studio.com")
+        self.assertTrue(calls[0][1])
+
+    def test_a_running_bridge_sends_through_smtp(self):
+        sent = []
+
+        def fake_send(_config, message):
+            sent.append(message)
+
+        with (
+            mock.patch.object(proton_check, "bridge_listening", return_value=True),
+            mock.patch.object(proton_check, "_smtp_send", side_effect=fake_send),
+        ):
+            status = proton_check.probe_address(
+                "ada@studio.com",
+                reader=lambda: [],
+                wait=0,
+                config=CONFIG,
+            )
+        self.assertEqual(status, "ok")
+        self.assertEqual(sent[0]["To"], "ada@studio.com")
+
+    def test_cleanup_uses_the_mail_window_when_bridge_is_closed(self):
+        proton_check._TOKEN = "run-token"
+        proton_check.set_enabled(True)
+        with (
+            mock.patch.object(proton_check, "load_config", return_value=CONFIG),
+            mock.patch.object(proton_check, "bridge_listening", return_value=False),
+            mock.patch("email_checker.proton_web.clear_messages", return_value=1) as clear,
+        ):
+            removed = proton_check.clear_checks()
+        self.assertEqual(removed, 1)
+        clear.assert_called_once_with("run-token")
 
 
 if __name__ == "__main__":

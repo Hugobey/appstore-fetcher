@@ -103,8 +103,8 @@ def _proton_mode() -> str:
 
 
 def _bridge_ready() -> bool:
-    from email_checker.proton_check import load_config
-    return load_config() is not None
+    from email_checker.proton_check import bridge_listening
+    return bridge_listening()
 
 
 def _proton_status(address: str, proton) -> str:
