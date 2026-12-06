@@ -301,8 +301,9 @@ class SheetLayoutTests(unittest.TestCase):
         self.assertEqual(list(CRM_COLUMNS), BLANK_HEADERS)
         self.assertNotIn("Generated Body", CRM_COLUMNS)
         self.assertNotIn("Email Subject", CRM_COLUMNS)
-        self.assertEqual(CRM_COLUMNS[12], "Status")
-        self.assertEqual(len(CRM_COLUMNS), 16)
+        self.assertEqual(CRM_COLUMNS[11], "Status")
+        self.assertEqual(len(CRM_COLUMNS), 15)
+        self.assertNotIn("Review count", CRM_COLUMNS)
         self.assertEqual(CRM_COLUMNS[9], "Contact")
         self.assertEqual(CRM_COLUMNS[0], "App Name")
         self.assertEqual(CRM_COLUMNS[6], "Estimated MRR")
@@ -351,8 +352,8 @@ class SheetLayoutTests(unittest.TestCase):
         validation = next(item["setDataValidation"] for item in requests if "setDataValidation" in item)
         self.assertEqual(validation["range"]["startRowIndex"], 1)
         self.assertEqual(validation["range"]["endRowIndex"], 1000)
-        self.assertEqual(validation["range"]["startColumnIndex"], 12)
-        self.assertEqual(validation["range"]["endColumnIndex"], 13)
+        self.assertEqual(validation["range"]["startColumnIndex"], 11)
+        self.assertEqual(validation["range"]["endColumnIndex"], 12)
         self.assertEqual(validation["rule"]["condition"]["type"], "ONE_OF_LIST")
         self.assertTrue(validation["rule"]["showCustomUi"])
         self.assertFalse(validation["rule"]["strict"])
@@ -365,22 +366,22 @@ class SheetLayoutTests(unittest.TestCase):
             if not added:
                 continue
             span = added["rule"]["ranges"][0]
-            self.assertEqual((span["startColumnIndex"], span["endColumnIndex"]), (0, 16))
+            self.assertEqual((span["startColumnIndex"], span["endColumnIndex"]), (0, 15))
             self.assertEqual((span["startRowIndex"], span["endRowIndex"]), (1, 1000))
             formula = added["rule"]["booleanRule"]["condition"]["values"][0]["userEnteredValue"]
             formulas[formula] = added["rule"]["booleanRule"]["format"]
-        self.assertEqual(formulas['=$M2="To Contact"']["backgroundColor"], rgb("#F8F9FA"))
-        self.assertNotIn("textFormat", formulas['=$M2="To Contact"'])
-        sent = formulas['=$M2="Sent"']
+        self.assertEqual(formulas['=$L2="To Contact"']["backgroundColor"], rgb("#F8F9FA"))
+        self.assertNotIn("textFormat", formulas['=$L2="To Contact"'])
+        sent = formulas['=$L2="Sent"']
         self.assertEqual(sent["backgroundColor"], rgb("#E8F0FE"))
         self.assertEqual(sent["textFormat"]["foregroundColor"], rgb("#1967D2"))
-        self.assertEqual(formulas['=$M2="Follow-Up"']["backgroundColor"], rgb("#E8F0FE"))
-        self.assertEqual(formulas['=$M2="Replied"']["backgroundColor"], rgb("#FEF7E0"))
-        self.assertEqual(formulas['=$M2="Replied"']["textFormat"]["foregroundColor"], rgb("#B06000"))
-        booked = formulas['=$M2="Booked"']
+        self.assertEqual(formulas['=$L2="Follow-Up"']["backgroundColor"], rgb("#E8F0FE"))
+        self.assertEqual(formulas['=$L2="Replied"']["backgroundColor"], rgb("#FEF7E0"))
+        self.assertEqual(formulas['=$L2="Replied"']["textFormat"]["foregroundColor"], rgb("#B06000"))
+        booked = formulas['=$L2="Booked"']
         self.assertEqual(booked["backgroundColor"], rgb("#E6F4EA"))
         self.assertEqual(booked["textFormat"]["foregroundColor"], rgb("#137333"))
-        passed = formulas['=$M2="Not Interested"']
+        passed = formulas['=$L2="Not Interested"']
         self.assertEqual(passed["backgroundColor"], rgb("#FCE8E6"))
         self.assertEqual(passed["textFormat"]["foregroundColor"], rgb("#80868B"))
         self.assertTrue(passed["textFormat"]["strikethrough"])
@@ -398,7 +399,7 @@ class SheetLayoutTests(unittest.TestCase):
         basic = next(item["setBasicFilter"] for item in requests if "setBasicFilter" in item)
         self.assertEqual(basic["filter"]["range"]["startRowIndex"], 0)
         self.assertEqual(basic["filter"]["range"]["endRowIndex"], 1000)
-        self.assertEqual(basic["filter"]["range"]["endColumnIndex"], 16)
+        self.assertEqual(basic["filter"]["range"]["endColumnIndex"], 15)
         widths = {
             item["updateDimensionProperties"]["range"]["startIndex"]: item["updateDimensionProperties"]["properties"]["pixelSize"]
             for item in requests

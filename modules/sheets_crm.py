@@ -27,7 +27,6 @@ CRM_COLUMNS = [
     "Buy Signal",
     "Contact",
     "Contact Email",
-    "Review count",
     "Status",
     "Platform",
     "Website",
@@ -59,7 +58,6 @@ COLUMN_WIDTHS = {
     "Contact Email": 240,
     "Website": 240,
     "Status": 140,
-    "Review count": 110,
     "Last contacted": 140,
 }
 DEFAULT_COLUMN_WIDTH = 150
@@ -319,7 +317,6 @@ _EXPORT_ALIASES = {
     "Buy Signal": ("buy_signal", "Buy Signal"),
     "Contact": ("Contact", "contact_name", "Contact name", "Contact Name"),
     "Contact Email": ("primary_email", "Contact Email", "contact email", "email", "Target Email"),
-    "Review count": ("review_count", "Review count", "Review Count"),
     "Status": ("Status", "status"),
     "Platform": ("platform", "Platform"),
     "Website": ("developer_website", "Developer Website", "website URL", "website_url", "Website"),
@@ -419,7 +416,6 @@ def migrate_row(headers: list[str], row: list) -> list[str]:
         "Buy Signal": cell("buy signal"),
         "Contact": cell("contact") or cell("contact name"),
         "Contact Email": cell("contact email") or cell("target email"),
-        "Review count": cell("review count"),
         "Status": status,
         "Platform": _platform_label(cell("platform")),
         "Website": cell("website", "developer website", "website url"),

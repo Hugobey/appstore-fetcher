@@ -409,7 +409,8 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(checkout_url(), "https://yourdomain.com/checkout")
 
     def test_sheet_columns_stay_thirteen(self):
-        self.assertEqual(len(CRM_COLUMNS), 16)
+        self.assertEqual(len(CRM_COLUMNS), 15)
+        self.assertNotIn("Review count", CRM_COLUMNS)
         self.assertEqual(list(EXPORT_COLUMNS), list(CRM_COLUMNS))
 
     def test_buy_opens_checkout_without_a_scrape(self):
