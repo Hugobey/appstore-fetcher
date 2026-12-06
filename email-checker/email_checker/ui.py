@@ -110,12 +110,14 @@ def _labels(result) -> tuple[str, str]:
         return "Kept", "accepts mail"
     if reason == "dns_unchecked":
         return "Kept", "DNS did not answer"
-    if reason == "clearout_page":
-        return "Kept", "not disposable"
-    if reason == "clearout_limit":
-        return "Kept", "daily limit"
-    if reason == "clearout_unavailable":
-        return "Kept", "checker unavailable"
+    if reason == "smtp":
+        return "Kept", "mailbox exists"
+    if reason == "catch_all":
+        return "Kept", "catch-all"
+    if reason == "smtp_unchecked":
+        return "Kept", "could not check"
+    if reason == "smtp_reject":
+        return "Dropped", "no mailbox"
     if result.ok:
         return "Kept", reason or "kept"
     return "Dropped", reason or "dropped"

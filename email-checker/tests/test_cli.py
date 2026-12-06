@@ -14,7 +14,7 @@ from email_checker.verify import EmailCheck
 def _kept(address, progress=None):
     if progress is not None:
         progress("Checking the address.")
-    return EmailCheck(address.strip().lower(), True, "clearout_page", "Clearout's disposable email checker says this address is not disposable.")
+    return EmailCheck(address.strip().lower(), True, "smtp", "The mail server accepted this address.")
 
 
 class CliTests(unittest.TestCase):
@@ -49,18 +49,13 @@ class CliTests(unittest.TestCase):
         with redirect_stdout(output):
             code = main(["ada@gmail.com"], isatty=False, check=_kept, show_status=False)
         self.assertEqual(code, 0)
-        self.assertIn("ada@gmail.com\tkeep\tclearout_page\t", output.getvalue())
+        self.assertIn("ada@gmail.com\tkeep\tsmtp\t", output.getvalue())
 
     def test_verdict_lines_name_the_outcome(self):
-        kept = EmailCheck(
-            "ada@gmail.com",
-            True,
-            "clearout_limit",
-            "Clearout's disposable email checker reached its daily limit. The address was kept.",
-        )
-        dropped = EmailCheck("person@mailinator.com", False, "disposable", "The domain is a disposable mailbox provider.")
-        self.assertEqual(verdict_lines(kept, colored=False)[1], "Kept · daily limit")
-        self.assertEqual(verdict_lines(dropped, colored=False)[1], "Dropped · disposable")
+        kept = EmailCheck("ada@gmail.com", True, "smtp", "The mail server accepted this address.")
+        dropped = EmailCheck("person@mailinator.com", False, "smtp_reject", "The mail server says this mailbox does not exist.")
+        self.assertEqual(verdict_lines(kept, colored=False)[1], "Kept · mailbox exists")
+        self.assertEqual(verdict_lines(dropped, colored=False)[1], "Dropped · no mailbox")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,11 @@
 """Decide whether an address is usable on a prospect list.
 
-A search drops addresses that are malformed, disposable, or hosted on a domain
-that does not accept mail. Disposable addresses the local list does not already
-know are checked on https://clearout.io/disposable-email-checker in Chrome.
-A DNS timeout is not proof the address is bad, so that address stays.
-Documentation domains (.example, .test, .invalid, .localhost) stay as well.
+A search drops an address when the syntax is unusable, the domain is disposable,
+the domain does not accept mail, or the mail server says the mailbox does not
+exist. The check greets the server and stops before a message is sent. A timeout
+or a server that accepts every address is not proof the mailbox is bad, so that
+address stays. Documentation domains (.example, .test, .invalid, .localhost) stay
+as well.
 """
 
 from __future__ import annotations
@@ -20,6 +21,25 @@ from email_checker.dns_lookup import lookup_mail
 _EMAIL = re.compile(r"^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$")
 _RESERVED_TLDS = frozenset({"example", "invalid", "test", "localhost"})
 _REJECT_DNS = frozenset({"nxdomain", "no_mail", "null_mx"})
+_ROLES = frozenset({
+    "admin",
+    "administrator",
+    "billing",
+    "contact",
+    "hello",
+    "help",
+    "info",
+    "marketing",
+    "no-reply",
+    "noreply",
+    "office",
+    "postmaster",
+    "sales",
+    "security",
+    "support",
+    "team",
+    "webmaster",
+})
 
 
 @dataclass(frozen=True)
@@ -30,9 +50,9 @@ class EmailCheck:
     detail: str = ""
 
 
-def use_page() -> bool:
-    """The search and the CLI open the Clearout page. Unit tests do not."""
-    flag = os.environ.get("EMAIL_CHECKER_PAGE", "").strip()
+def use_smtp() -> bool:
+    """The search and the CLI ask the mail server. Unit tests do not."""
+    flag = os.environ.get("EMAIL_CHECKER_SMTP", "").strip()
     if flag == "0":
         return False
     if flag == "1":
@@ -45,7 +65,7 @@ def check_address(
     *,
     lookup=None,
     domains: frozenset[str] | None = None,
-    page=None,
+    smtp=None,
     progress=None,
 ) -> EmailCheck:
     """Return ok=False when the address should leave the final list."""
@@ -65,17 +85,14 @@ def check_address(
     local = _from_dns(address, status)
     if not local.ok:
         return local
-    _tell(progress, "Opening Clearout's disposable checker in Chrome.")
-    verdict, problem = _page_verdict(address, page, progress)
-    if verdict == "yes":
-        return EmailCheck(address, False, "disposable", "Clearout's disposable email checker says this address is disposable.")
-    if verdict == "no":
-        return EmailCheck(address, True, "clearout_page", "Clearout's disposable email checker says this address is not disposable.")
-    if verdict == "limit":
-        return EmailCheck(address, True, "clearout_limit", "Clearout's disposable email checker reached its daily limit. The address was kept.")
-    if verdict == "error":
-        return EmailCheck(address, True, "clearout_unavailable", _page_problem(problem))
-    return local
+    if smtp is False or (smtp is None and not use_smtp()):
+        return local
+    _tell(progress, "Asking the mail server if this mailbox exists.")
+    try:
+        verdict = _smtp_status(address, smtp)
+    except Exception as exc:
+        return EmailCheck(address, True, "smtp_unchecked", _unchecked(str(exc)))
+    return _from_smtp(address, verdict)
 
 
 def _tell(progress, message: str) -> None:
@@ -83,11 +100,46 @@ def _tell(progress, message: str) -> None:
         progress(message)
 
 
-def _page_problem(problem: str) -> str:
+def _smtp_status(address: str, smtp) -> str:
+    checker = smtp
+    if checker is None:
+        from email_checker.smtp_check import probe_address
+        checker = probe_address
+    verdict = checker(address)
+    text = str(getattr(verdict, "status", verdict) or "").strip().lower()
+    if text in {"ok", "reject", "catch_all", "unknown"}:
+        return text
+    return "unknown"
+
+
+def _from_smtp(address: str, status: str) -> EmailCheck:
+    role = _role_note(address)
+    if status == "ok":
+        return EmailCheck(address, True, "smtp", f"The mail server accepted this address.{role}")
+    if status == "catch_all":
+        return EmailCheck(
+            address,
+            True,
+            "catch_all",
+            "The domain accepts every address, so this mailbox was not confirmed. The address was kept." + role,
+        )
+    if status == "reject":
+        return EmailCheck(address, False, "smtp_reject", "The mail server says this mailbox does not exist.")
+    return EmailCheck(address, True, "smtp_unchecked", "The mail server did not answer. The address was kept.")
+
+
+def _unchecked(problem: str) -> str:
     text = (problem or "").strip()
-    if "invalid input" in text.lower():
-        return "Clearout's page could not check this address. The address was kept."
-    return text or "The Clearout page did not return a result. The address was kept."
+    if text:
+        return f"The mail server did not answer ({text}). The address was kept."
+    return "The mail server did not answer. The address was kept."
+
+
+def _role_note(address: str) -> str:
+    local = address.split("@", 1)[0]
+    if local in _ROLES:
+        return " It is a role mailbox."
+    return ""
 
 
 def _from_dns(address: str, status: str) -> EmailCheck:
@@ -98,27 +150,6 @@ def _from_dns(address: str, status: str) -> EmailCheck:
     if status in _REJECT_DNS:
         return EmailCheck(address, False, status, "The domain does not accept mail.")
     return EmailCheck(address, False, "no_mail", "The domain does not accept mail.")
-
-
-def _page_verdict(address: str, page, progress=None) -> tuple[str | None, str]:
-    if page is False:
-        return None, ""
-    checker = page
-    if checker is None:
-        if not use_page():
-            return None, ""
-        from email_checker.page import ask_page
-        checker = ask_page
-    try:
-        try:
-            verdict = checker(address, progress=progress)
-        except TypeError:
-            verdict = checker(address)
-    except Exception as exc:
-        return "error", str(exc)
-    if verdict in {"yes", "no", "limit", "error"}:
-        return verdict, ""
-    return "error", "The Clearout page returned an unexpected result."
 
 
 def _syntax_ok(address: str) -> bool:

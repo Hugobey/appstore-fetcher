@@ -50,46 +50,63 @@ class EmailCheckTests(unittest.TestCase):
             self.assertFalse(result.ok, status)
             self.assertEqual(result.reason, status)
 
-    def test_the_clearout_page_can_drop_or_keep_an_address(self):
+    def test_the_mail_server_can_drop_or_keep_an_address(self):
         empty = frozenset()
         dropped = check_address(
             "ada@studio.com",
             lookup=lambda _domain: "mx",
             domains=empty,
-            page=lambda _address: "yes",
+            smtp=lambda _address: "reject",
         )
         self.assertFalse(dropped.ok)
-        self.assertEqual(dropped.reason, "disposable")
+        self.assertEqual(dropped.reason, "smtp_reject")
         kept = check_address(
             "ada@studio.com",
             lookup=lambda _domain: "mx",
             domains=empty,
-            page=lambda _address: "no",
+            smtp=lambda _address: "ok",
         )
         self.assertTrue(kept.ok)
-        self.assertEqual(kept.reason, "clearout_page")
-        limited = check_address(
+        self.assertEqual(kept.reason, "smtp")
+        catch_all = check_address(
             "ada@studio.com",
             lookup=lambda _domain: "mx",
             domains=empty,
-            page=lambda _address: "limit",
+            smtp=lambda _address: "catch_all",
         )
-        self.assertTrue(limited.ok)
-        self.assertEqual(limited.reason, "clearout_limit")
+        self.assertTrue(catch_all.ok)
+        self.assertEqual(catch_all.reason, "catch_all")
+        quiet = check_address(
+            "ada@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=empty,
+            smtp=lambda _address: "unknown",
+        )
+        self.assertTrue(quiet.ok)
+        self.assertEqual(quiet.reason, "smtp_unchecked")
 
-    def test_a_rejected_page_check_keeps_the_address(self):
-        def reject(_address):
-            raise RuntimeError("Invalid input data")
+    def test_a_role_mailbox_stays_when_the_server_accepts_it(self):
+        result = check_address(
+            "support@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=frozenset(),
+            smtp=lambda _address: "ok",
+        )
+        self.assertTrue(result.ok)
+        self.assertIn("role mailbox", result.detail)
+
+    def test_a_failed_mail_server_check_keeps_the_address(self):
+        def explode(_address):
+            raise RuntimeError("timed out")
 
         result = check_address(
             "ada@studio.com",
             lookup=lambda _domain: "mx",
             domains=frozenset(),
-            page=reject,
+            smtp=explode,
         )
         self.assertTrue(result.ok)
-        self.assertEqual(result.reason, "clearout_unavailable")
-        self.assertNotIn("Invalid input", result.detail)
+        self.assertEqual(result.reason, "smtp_unchecked")
         self.assertIn("kept", result.detail.lower())
 
 
