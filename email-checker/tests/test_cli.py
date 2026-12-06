@@ -14,7 +14,7 @@ from email_checker.verify import EmailCheck
 def _kept(address, progress=None):
     if progress is not None:
         progress("Checking the address.")
-    return EmailCheck(address.strip().lower(), True, "smtp", "The mail server accepted this address.")
+    return EmailCheck(address.strip().lower(), True, "proton", "Proton did not report this address as invalid.")
 
 
 class CliTests(unittest.TestCase):
@@ -49,12 +49,12 @@ class CliTests(unittest.TestCase):
         with redirect_stdout(output):
             code = main(["ada@gmail.com"], isatty=False, check=_kept, show_status=False)
         self.assertEqual(code, 0)
-        self.assertIn("ada@gmail.com\tkeep\tsmtp\t", output.getvalue())
+        self.assertIn("ada@gmail.com\tkeep\tproton\t", output.getvalue())
 
     def test_verdict_lines_name_the_outcome(self):
-        kept = EmailCheck("ada@gmail.com", True, "smtp", "The mail server accepted this address.")
-        dropped = EmailCheck("person@mailinator.com", False, "smtp_reject", "The mail server says this mailbox does not exist.")
-        self.assertEqual(verdict_lines(kept, colored=False)[1], "Kept · mailbox exists")
+        kept = EmailCheck("ada@gmail.com", True, "proton", "Proton did not report this address as invalid.")
+        dropped = EmailCheck("ada@studio.com", False, "proton_reject", "Proton reported that this mailbox does not exist.")
+        self.assertEqual(verdict_lines(kept, colored=False)[1], "Kept · no invalid reply")
         self.assertEqual(verdict_lines(dropped, colored=False)[1], "Dropped · no mailbox")
 
 

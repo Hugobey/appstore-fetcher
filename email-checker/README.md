@@ -9,17 +9,19 @@ An address is dropped when any of these is true:
 - The syntax is not a usable email.
 - The domain, or a parent domain, is on the disposable blocklist.
 - DNS says the domain does not exist, has no mail server, or publishes a null MX.
-- The mail server says the mailbox does not exist.
+- Proton reports that the mailbox does not exist.
 
-An address is kept when the mail server accepts it. A DNS timeout is kept, because a timeout is not proof the mailbox is bad. A server that does not answer, and a domain that accepts every address, are kept for the same reason. Addresses on `.example`, `.test`, `.invalid`, and `.localhost` are kept so sample data can run without a public mailbox. Role mailboxes such as `support@` are kept and marked as role mailboxes.
+An address is kept when Proton does not report it as invalid. A DNS timeout is kept, because a timeout is not proof the mailbox is bad. When Proton does not answer, the address is kept for the same reason. Addresses on `.example`, `.test`, `.invalid`, and `.localhost` are kept so sample data can run without a delivery check. Role mailboxes such as `support@` are kept and marked as role mailboxes.
 
 The local disposable list is the CC0 blocklist from [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains). Add more domains, one per line, by setting `EMAIL_CHECKER_EXTRA_DOMAINS` to a file path. Gmail, Outlook, iCloud, and the other large mailbox providers in the checker are never treated as disposable.
 
 ## Mailbox check
 
-Addresses that pass the local checks are read to the domain's mail server: connect, greet, name a sender, and ask if the recipient is accepted. The dialogue stops there. No message is sent.
+Addresses that pass the local checks are sent a short delivery check through [Proton Mail Bridge](https://proton.me/mail/bridge). Bridge listens on this computer and sends from the Proton account. The checker does not open port 25.
 
-The server has to allow a connection on port 25. When it does not answer, the address is kept and the checker says `smtp_unchecked`. A reply that only refuses a relay, or cites a sending policy, is kept for the same reason: it does not say the mailbox is missing. A domain that accepts every address is kept as `catch_all`. When this computer cannot reach port 25, the checker tries once, keeps the address, and skips that step for the rest of the run.
+Copy `credentials/proton-bridge.example.json` to `credentials/proton-bridge.json` and put in the Bridge username and SMTP password. The password is the Bridge password, and the file stays out of git. A valid mailbox receives the check. An invalid reply removes the address. A relay or policy refusal keeps it. When the check or the search selection finishes, the delivery checks and their bounce notices are deleted from Proton.
+
+`wait_seconds` is how long the checker listens for that reply. `EMAIL_CHECKER_PROTON=0` skips the send. `EMAIL_CHECKER_PROTON_WAIT` overrides the wait.
 
 From the MobileGems folder:
 
@@ -46,4 +48,4 @@ To copy this folder out as its own tool, install `email-checker/requirements.txt
 .venv/bin/python -m unittest discover -s email-checker/tests
 ```
 
-The unit tests do not connect to a mail server.
+The unit tests do not connect to Proton.

@@ -50,52 +50,52 @@ class EmailCheckTests(unittest.TestCase):
             self.assertFalse(result.ok, status)
             self.assertEqual(result.reason, status)
 
-    def test_the_mail_server_can_drop_or_keep_an_address(self):
+    def test_proton_can_drop_or_keep_an_address(self):
         empty = frozenset()
         dropped = check_address(
             "ada@studio.com",
             lookup=lambda _domain: "mx",
             domains=empty,
-            smtp=lambda _address: "reject",
+            proton=lambda _address: "reject",
         )
         self.assertFalse(dropped.ok)
-        self.assertEqual(dropped.reason, "smtp_reject")
+        self.assertEqual(dropped.reason, "proton_reject")
         kept = check_address(
             "ada@studio.com",
             lookup=lambda _domain: "mx",
             domains=empty,
-            smtp=lambda _address: "ok",
+            proton=lambda _address: "ok",
         )
         self.assertTrue(kept.ok)
-        self.assertEqual(kept.reason, "smtp")
-        catch_all = check_address(
-            "ada@studio.com",
-            lookup=lambda _domain: "mx",
-            domains=empty,
-            smtp=lambda _address: "catch_all",
-        )
-        self.assertTrue(catch_all.ok)
-        self.assertEqual(catch_all.reason, "catch_all")
+        self.assertEqual(kept.reason, "proton")
         quiet = check_address(
             "ada@studio.com",
             lookup=lambda _domain: "mx",
             domains=empty,
-            smtp=lambda _address: "unknown",
+            proton=lambda _address: "unknown",
         )
         self.assertTrue(quiet.ok)
-        self.assertEqual(quiet.reason, "smtp_unchecked")
+        self.assertEqual(quiet.reason, "proton_unchecked")
 
-    def test_a_role_mailbox_stays_when_the_server_accepts_it(self):
+    def test_a_disposable_address_is_not_sent(self):
+        def explode(_address):
+            raise AssertionError("disposable addresses are not sent")
+
+        result = check_address("person@mailinator.com", lookup=lambda _domain: "mx", proton=explode)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, "disposable")
+
+    def test_a_role_mailbox_stays_when_proton_keeps_it(self):
         result = check_address(
             "support@studio.com",
             lookup=lambda _domain: "mx",
             domains=frozenset(),
-            smtp=lambda _address: "ok",
+            proton=lambda _address: "ok",
         )
         self.assertTrue(result.ok)
         self.assertIn("role mailbox", result.detail)
 
-    def test_a_failed_mail_server_check_keeps_the_address(self):
+    def test_a_failed_proton_check_keeps_the_address(self):
         def explode(_address):
             raise RuntimeError("timed out")
 
@@ -103,10 +103,10 @@ class EmailCheckTests(unittest.TestCase):
             "ada@studio.com",
             lookup=lambda _domain: "mx",
             domains=frozenset(),
-            smtp=explode,
+            proton=explode,
         )
         self.assertTrue(result.ok)
-        self.assertEqual(result.reason, "smtp_unchecked")
+        self.assertEqual(result.reason, "proton_unchecked")
         self.assertIn("kept", result.detail.lower())
 
 

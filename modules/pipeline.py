@@ -15,6 +15,7 @@ from modules.dates import utc_today
 from modules.deduplication import DedupIndex, index_url, name_key
 from modules.discovery import buy_signal
 from modules.enrichment import classify_email, crawl_leads
+from email_checker.proton_check import clear_checks, set_enabled
 from modules.errors import ApifyError
 from modules.models import Lead
 from modules.enricher import filter_by_mrr_ranges, normalize_mrr_ranges
@@ -514,6 +515,13 @@ def discover(
 
     def _finish() -> None:
         _flush_deferred()
+        try:
+            removed = clear_checks()
+        except Exception as exc:
+            stats["errors"].append(f"Could not remove the Proton delivery checks ({type(exc).__name__}).")
+            removed = 0
+        if removed:
+            _say(voice, dashboard, f"Removed {removed} delivery check message(s) from Proton.")
         _trim_qualified(qualified, stats, target)
         if dashboard is not None:
             dashboard.rejections = dict(stats.get("rejections") or {})
@@ -538,6 +546,8 @@ def discover(
         )
         _check_partition(stats)
 
+    if demo:
+        set_enabled(False)
     log_token = _RUN_LOG.set(run_log)
     base_token = _QUALIFIED_BASE.set(qualified_base)
     try:
@@ -684,6 +694,8 @@ def discover(
         try:
             _finish()
         finally:
+            if demo:
+                set_enabled(None)
             _RUN_LOG.reset(log_token)
             _QUALIFIED_BASE.reset(base_token)
     return Discovery(

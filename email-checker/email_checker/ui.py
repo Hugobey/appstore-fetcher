@@ -110,13 +110,13 @@ def _labels(result) -> tuple[str, str]:
         return "Kept", "accepts mail"
     if reason == "dns_unchecked":
         return "Kept", "DNS did not answer"
-    if reason == "smtp":
-        return "Kept", "mailbox exists"
-    if reason == "catch_all":
-        return "Kept", "catch-all"
-    if reason == "smtp_unchecked":
+    if reason == "proton":
+        return "Kept", "no invalid reply"
+    if reason == "proton_unchecked":
         return "Kept", "could not check"
-    if reason == "smtp_reject":
+    if reason == "proton_unconfigured":
+        return "Kept", "Proton is not connected"
+    if reason == "proton_reject":
         return "Dropped", "no mailbox"
     if result.ok:
         return "Kept", reason or "kept"

@@ -1,18 +1,15 @@
 """Decide whether an address is usable on a prospect list.
 
 A search drops an address when the syntax is unusable, the domain is disposable,
-the domain does not accept mail, or the mail server says the mailbox does not
-exist. The check greets the server and stops before a message is sent. A timeout
-or a server that accepts every address is not proof the mailbox is bad, so that
-address stays. Documentation domains (.example, .test, .invalid, .localhost) stay
-as well.
+the domain does not accept mail, or Proton reports the mailbox as invalid. The
+mailbox check sends a short delivery check through Proton Mail Bridge. A timeout
+is not proof the mailbox is bad, so that address stays. Documentation domains
+(.example, .test, .invalid, .localhost) stay as well and are not sent.
 """
 
 from __future__ import annotations
 
-import os
 import re
-import sys
 from dataclasses import dataclass
 
 from email_checker.disposable import is_disposable
@@ -50,22 +47,12 @@ class EmailCheck:
     detail: str = ""
 
 
-def use_smtp() -> bool:
-    """The search and the CLI ask the mail server. Unit tests do not."""
-    flag = os.environ.get("EMAIL_CHECKER_SMTP", "").strip()
-    if flag == "0":
-        return False
-    if flag == "1":
-        return True
-    return "unittest" not in sys.modules
-
-
 def check_address(
     value: str,
     *,
     lookup=None,
     domains: frozenset[str] | None = None,
-    smtp=None,
+    proton=None,
     progress=None,
 ) -> EmailCheck:
     """Return ok=False when the address should leave the final list."""
@@ -85,14 +72,21 @@ def check_address(
     local = _from_dns(address, status)
     if not local.ok:
         return local
-    if smtp is False or (smtp is None and not use_smtp()):
+    if proton is False or (proton is None and _proton_mode() == "off"):
         return local
-    _tell(progress, "Asking the mail server if this mailbox exists.")
+    if proton is None and _proton_mode() == "missing":
+        return EmailCheck(
+            address,
+            True,
+            "proton_unconfigured",
+            "Proton is not connected, so no delivery check was sent. The address was kept.",
+        )
+    _tell(progress, "Sending a delivery check through Proton.")
     try:
-        verdict = _smtp_status(address, smtp)
+        verdict = _proton_status(address, proton)
     except Exception as exc:
-        return EmailCheck(address, True, "smtp_unchecked", _unchecked(str(exc)))
-    return _from_smtp(address, verdict)
+        return EmailCheck(address, True, "proton_unchecked", _unchecked(str(exc)))
+    return _from_proton(address, verdict)
 
 
 def _tell(progress, message: str) -> None:
@@ -100,39 +94,42 @@ def _tell(progress, message: str) -> None:
         progress(message)
 
 
-def _smtp_status(address: str, smtp) -> str:
-    checker = smtp
+def _proton_mode() -> str:
+    from email_checker.proton_check import mode
+    return mode()
+
+
+def _proton_status(address: str, proton) -> str:
+    checker = proton
     if checker is None:
-        from email_checker.smtp_check import probe_address
+        from email_checker.proton_check import probe_address
         checker = probe_address
     verdict = checker(address)
     text = str(getattr(verdict, "status", verdict) or "").strip().lower()
-    if text in {"ok", "reject", "catch_all", "unknown"}:
+    if text in {"ok", "reject", "unknown"}:
         return text
     return "unknown"
 
 
-def _from_smtp(address: str, status: str) -> EmailCheck:
+def _from_proton(address: str, status: str) -> EmailCheck:
     role = _role_note(address)
     if status == "ok":
-        return EmailCheck(address, True, "smtp", f"The mail server accepted this address.{role}")
-    if status == "catch_all":
         return EmailCheck(
             address,
             True,
-            "catch_all",
-            "The domain accepts every address, so this mailbox was not confirmed. The address was kept." + role,
+            "proton",
+            "Proton did not report this address as invalid. The address was kept." + role,
         )
     if status == "reject":
-        return EmailCheck(address, False, "smtp_reject", "The mail server says this mailbox does not exist.")
-    return EmailCheck(address, True, "smtp_unchecked", "The mail server did not answer. The address was kept.")
+        return EmailCheck(address, False, "proton_reject", "Proton reported that this mailbox does not exist.")
+    return EmailCheck(address, True, "proton_unchecked", "Proton did not answer. The address was kept.")
 
 
 def _unchecked(problem: str) -> str:
     text = (problem or "").strip()
     if text:
-        return f"The mail server did not answer ({text}). The address was kept."
-    return "The mail server did not answer. The address was kept."
+        return f"Proton did not answer ({text}). The address was kept."
+    return "Proton did not answer. The address was kept."
 
 
 def _role_note(address: str) -> str:

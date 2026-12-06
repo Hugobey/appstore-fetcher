@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import inspect
 import json
-import os
 import sys
 
 from email_checker.ui import Loader, ask_prompt, color_on, header, paint, verdict_lines
@@ -14,8 +13,9 @@ from email_checker.verify import check_address
 USAGE = """Usage: check-email [--json] [address]
 
 Asks for an address, then checks it.
-The slow step asks the domain's mail server if the mailbox exists.
-No message is sent.
+The slow step sends a delivery check through Proton.
+An invalid reply removes the address.
+Those messages are deleted from Proton when the check finishes.
 --json prints one JSON object and skips the question when an address is given.
 """
 
@@ -50,7 +50,7 @@ def main(
             return 2
         if not as_json:
             print(header(colored))
-            print(paint("Disposable addresses and missing mailboxes are removed from the list.", MIST, colored))
+            print(paint("Disposable addresses and invalid Proton replies are removed from the list.", MIST, colored))
             print()
         typed = (input_fn or input)(ask_prompt(colored)).strip()
         if not typed:
@@ -60,8 +60,6 @@ def main(
     elif interactive and not as_json:
         print(header(colored))
         print()
-    if check is None:
-        os.environ["EMAIL_CHECKER_SMTP"] = "1"
     checker = check or check_address
     status_on = (interactive and not as_json) if show_status is None else show_status
     rows = []
@@ -80,11 +78,26 @@ def main(
                 print(f"{row['address']}\t{row['verdict']}\t{row['reason']}\t{row['detail']}")
     except KeyboardInterrupt:
         print("\nStopped.")
+        _clear_proton(check)
         return 130
     if as_json:
         payload = rows[0] if len(rows) == 1 else rows
         print(json.dumps(payload, indent=2))
+    removed = _clear_proton(check)
+    if interactive and not as_json and removed:
+        print(paint(f"Removed {removed} delivery check message(s) from Proton.", MIST, colored))
     return exit_code
+
+
+def _clear_proton(check) -> int:
+    if check is not None:
+        return 0
+    try:
+        from email_checker.proton_check import clear_checks
+        return int(clear_checks() or 0)
+    except Exception:
+        print("Could not remove the Proton delivery checks.", file=sys.stderr)
+        return 0
 
 
 def _check(checker, address: str, status_on: bool):
