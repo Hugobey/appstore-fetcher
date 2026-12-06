@@ -83,7 +83,7 @@ def check_address(
         )
     if proton is None and _bridge_ready() is False:
         if _saved_login():
-            _tell(progress, "Signing in to Proton Mail.")
+            _tell(progress, "Sending a delivery check through Proton Mail.")
         else:
             _tell(progress, "Opening Proton Mail. Sign in if the window asks.")
     else:

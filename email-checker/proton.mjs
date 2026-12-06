@@ -130,10 +130,11 @@ function loginStep(facts) {
 }
 
 async function typeInto(selector, value) {
-  const handle = await page.waitForSelector(selector, { timeout: 8000 });
+  const handle = await page.waitForSelector(selector, { visible: true, timeout: 10000 });
   await handle.click({ clickCount: 3 });
   await page.keyboard.press("Backspace");
-  await handle.type(value, { delay: 12 });
+  await handle.type(value, { delay: 8 });
+  return handle;
 }
 
 async function submitForm() {
@@ -266,55 +267,84 @@ async function dismissPrompts() {
   }
 }
 
-async function typeBody(text) {
-  for (const frame of page.frames()) {
-    const editable = await frame.$('[contenteditable="true"]').catch(() => null);
-    if (!editable) {
-      continue;
-    }
-    await editable.click();
-    await editable.type(text, { delay: 5 });
-    return;
+const TO_FIELD = '[data-testid="composer:to"]';
+const SUBJECT_FIELD = '[data-testid="composer:subject"]';
+const SEND_BUTTON = '[data-testid="composer:send-button"]';
+
+async function useWideWindow() {
+  try {
+    const session = await page.createCDPSession();
+    const { windowId } = await session.send("Browser.getWindowForTarget");
+    await session.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: { width: 1440, height: 960, windowState: "normal" },
+    });
+  } catch {
+    // The window size is a layout hint. The composer still works in a smaller window.
   }
-  await page.keyboard.type(text, { delay: 5 });
+  await page.setViewport({ width: 1440, height: 960 }).catch(() => {});
+}
+
+async function openComposer() {
+  await useWideWindow();
+  await dismissPrompts();
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const button = await page.waitForSelector('[data-testid="sidebar:compose"]', { timeout: 15000 });
+    await button.click();
+    try {
+      await page.waitForSelector(SUBJECT_FIELD, { timeout: 5000 });
+      return;
+    } catch {
+      await sleep(400);
+    }
+  }
+  throw new Error("Composer did not open.");
+}
+
+async function lastHandle(selector) {
+  const handles = await page.$$(selector);
+  if (!handles.length) {
+    throw new Error("The composer field was not found.");
+  }
+  return handles[handles.length - 1];
+}
+
+async function typeBody(text) {
+  const frames = await page.$$('iframe[data-testid="rooster-iframe"]');
+  const iframe = frames[frames.length - 1];
+  if (!iframe) {
+    throw new Error("The message body was not on the composer.");
+  }
+  const frame = await iframe.contentFrame();
+  if (!frame) {
+    throw new Error("The message body was not on the composer.");
+  }
+  const editable = await frame.waitForSelector('[contenteditable="true"]', { timeout: 8000 });
+  await editable.click();
+  await page.keyboard.down("Meta");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.up("Meta");
+  await editable.type(text, { delay: 4 });
 }
 
 async function sendDelivery(address, token) {
-  await dismissPrompts();
-  const opened = await page.evaluate(() => {
-    const visible = (element) => {
-      const rect = element.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    };
-    const candidates = [...document.querySelectorAll('[data-testid="sidebar:compose"], [data-testid*="compose"]')];
-    const button = candidates.find(visible) || [...document.querySelectorAll("button")].find((element) => /nouveau message|new message/i.test(element.innerText || ""));
-    if (!button) {
-      return false;
-    }
-    button.click();
-    return true;
-  });
-  if (!opened) {
-    await clickTestId("sidebar:compose");
-  }
-  const to = await page.waitForSelector(
-    '[data-testid="composer:to-input"], [data-testid="composer:to"] input, input[placeholder*="To" i], input[placeholder*="Destinataire" i]',
-    { timeout: 15000 },
-  );
+  await openComposer();
+  const toRow = await lastHandle('[data-testid="composer:to-field"]');
+  await toRow.click();
+  const to = await lastHandle(TO_FIELD);
   await to.click();
   await to.type(address, { delay: 8 });
   await page.keyboard.press("Enter");
-  const subject = await page.waitForSelector(
-    '[data-testid="composer:subject"], input[placeholder*="Subject" i], input[placeholder*="Sujet" i]',
-    { timeout: 10000 },
-  );
-  await subject.click();
-  await subject.type("Delivery check");
+  await sleep(300);
+  const subject = await lastHandle(SUBJECT_FIELD);
+  await subject.click({ clickCount: 3 });
+  await subject.type("Delivery check", { delay: 8 });
   await typeBody(
     `Delivery check ${token}\nAddress: ${address}\n\nThis message checks whether the address can receive mail. No reply is needed.\n`,
   );
-  await clickTestId("composer:send-button");
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+  const sent = await lastHandle(SEND_BUTTON);
+  await sent.click();
+  await sleep(800);
   const dialog = await page.$('[role="dialog"]');
   if (dialog) {
     await clickLabel(/send anyway|send without|continue|^send$|envoyer quand même|envoyer sans|continuer|^envoyer$/i);
@@ -323,23 +353,83 @@ async function sendDelivery(address, token) {
 
 function invalidNotice(text, address, token) {
   const folded = text.toLowerCase();
-  if (!folded.includes(address.toLowerCase()) && !folded.includes(token.toLowerCase())) {
+  const namesAddress = folded.includes(address.toLowerCase()) || folded.includes(token.toLowerCase()) || folded.includes("delivery check");
+  if (!namesAddress) {
     return false;
   }
-  return ["5.1.1", "5.1.10", "user unknown", "does not exist", "undelivered", "delivery failed", "no such user", "recipient not found"].some((phrase) => folded.includes(phrase));
+  return [
+    "5.1.1",
+    "5.1.10",
+    "user unknown",
+    "does not exist",
+    "doesn't exist",
+    "n'existe pas",
+    "n’existe pas",
+    "undelivered",
+    "delivery failed",
+    "no such user",
+    "recipient not found",
+    "adresse introuvable",
+    "destinataire introuvable",
+    "utilisateur inconnu",
+    "échec de",
+    "echec de",
+    "non remis",
+    "n'a pas pu être",
+  ].some((phrase) => folded.includes(phrase));
+}
+
+async function visibleMailText() {
+  const chunks = [];
+  const main = await page.evaluate(() => (document.body && document.body.innerText ? document.body.innerText.slice(0, 12000) : "")).catch(() => "");
+  if (main) {
+    chunks.push(main);
+  }
+  for (const frame of page.frames()) {
+    const text = await frame.evaluate(() => (document.body && document.body.innerText ? document.body.innerText.slice(0, 8000) : "")).catch(() => "");
+    if (text) {
+      chunks.push(text);
+    }
+  }
+  return chunks.join("\n");
+}
+
+async function openMatchingMessage(address, token) {
+  return page.evaluate((address, token) => {
+    const needleAddress = address.toLowerCase();
+    const needleToken = token.toLowerCase();
+    const items = [...document.querySelectorAll('[data-testid^="message-item"], [data-element-id][role="region"]')];
+    const item = items.find((element) => {
+      const text = (element.innerText || "").toLowerCase();
+      return text.includes(needleToken) || text.includes("delivery check") || text.includes(needleAddress) || /échec|undelivered|non remis|mailer-daemon|delivery status/.test(text);
+    });
+    if (!item) {
+      return false;
+    }
+    item.click();
+    return true;
+  }, address, token);
 }
 
 async function watchInbox(address, token, waitSeconds) {
   const deadline = Date.now() + Math.max(0, waitSeconds) * 1000;
   while (Date.now() <= deadline) {
-    const text = await page.evaluate(() => document.body.innerText.slice(0, 12000));
+    const text = await visibleMailText();
     if (invalidNotice(text, address, token)) {
       return "reject";
+    }
+    const opened = await openMatchingMessage(address, token).catch(() => false);
+    if (opened) {
+      await sleep(1200);
+      const openedText = await visibleMailText();
+      if (invalidNotice(openedText, address, token)) {
+        return "reject";
+      }
     }
     if (Date.now() >= deadline) {
       break;
     }
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await sleep(2000);
   }
   return "ok";
 }
@@ -348,7 +438,7 @@ async function removeToken(token) {
   if (!(await waitForInbox(15000))) {
     return 0;
   }
-  const search = await page.$('[data-testid="searchbox-field"], input[placeholder*="Search" i]');
+  const search = await page.$('[data-testid="search-keyword"], [data-testid="searchbox-field"], input[placeholder*="Rechercher" i], input[placeholder*="Search" i]');
   if (!search) {
     return 0;
   }
