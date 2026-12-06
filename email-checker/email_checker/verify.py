@@ -82,7 +82,10 @@ def check_address(
             "Proton is not connected, so no delivery check was sent. The address was kept.",
         )
     if proton is None and _bridge_ready() is False:
-        _tell(progress, "Opening Proton Mail. Sign in if the window asks.")
+        if _saved_login():
+            _tell(progress, "Signing in to Proton Mail.")
+        else:
+            _tell(progress, "Opening Proton Mail. Sign in if the window asks.")
     else:
         _tell(progress, "Sending a delivery check through Proton.")
     try:
@@ -107,6 +110,11 @@ def _bridge_ready() -> bool:
     return bridge_listening()
 
 
+def _saved_login() -> bool:
+    from email_checker.proton_check import load_config
+    return load_config() is not None
+
+
 def _proton_status(address: str, proton) -> str:
     checker = proton
     if checker is None:
@@ -114,7 +122,7 @@ def _proton_status(address: str, proton) -> str:
         checker = probe_address
     verdict = checker(address)
     text = str(getattr(verdict, "status", verdict) or "").strip().lower()
-    if text in {"ok", "reject", "signin", "unknown"}:
+    if text in {"ok", "reject", "signin", "signin_rejected", "signin_challenge", "unknown"}:
         return text
     return "unknown"
 
@@ -136,6 +144,20 @@ def _from_proton(address: str, status: str) -> EmailCheck:
             True,
             "proton_signin",
             "Sign in to Proton Mail in the browser window. The address was kept.",
+        )
+    if status == "signin_rejected":
+        return EmailCheck(
+            address,
+            True,
+            "proton_signin",
+            "Proton did not accept the saved password. Sign in in the browser window. The address was kept.",
+        )
+    if status == "signin_challenge":
+        return EmailCheck(
+            address,
+            True,
+            "proton_signin",
+            "Proton is waiting for a verification code in the browser window. The address was kept.",
         )
     return EmailCheck(address, True, "proton_unchecked", "Proton did not answer. The address was kept.")
 

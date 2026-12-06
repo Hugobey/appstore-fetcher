@@ -84,6 +84,22 @@ class EmailCheckTests(unittest.TestCase):
         )
         self.assertTrue(signin.ok)
         self.assertEqual(signin.reason, "proton_signin")
+        rejected = check_address(
+            "ada@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=empty,
+            proton=lambda _address: "signin_rejected",
+        )
+        self.assertTrue(rejected.ok)
+        self.assertIn("saved password", rejected.detail)
+        challenge = check_address(
+            "ada@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=empty,
+            proton=lambda _address: "signin_challenge",
+        )
+        self.assertTrue(challenge.ok)
+        self.assertIn("verification code", challenge.detail)
 
     def test_a_disposable_address_is_not_sent(self):
         def explode(_address):

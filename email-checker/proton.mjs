@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import net from "node:net";
+import path from "node:path";
 import puppeteer from "puppeteer-core";
 
 const sessionDir = process.argv[2];
@@ -33,17 +34,34 @@ function kindOf(url) {
 }
 
 async function openMail() {
-  if (!page.url().includes("mail.proton.me")) {
+  const url = await currentUrl();
+  if (!url.includes("mail.proton.me") && !url.includes("account.proton.me")) {
     await page.goto("https://mail.proton.me/u/0/inbox", { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
   }
 }
 
+async function currentUrl() {
+  try {
+    return page.url();
+  } catch {
+    return "";
+  }
+}
+
 async function inboxReady() {
-  const url = page.url();
+  const url = await currentUrl();
   if (kindOf(url) !== "inbox") {
     return false;
   }
-  return Boolean(await page.$('[data-testid="sidebar:compose"]'));
+  try {
+    return Boolean(await page.$('[data-testid="sidebar:compose"]'));
+  } catch {
+    return false;
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function waitForInbox(ms) {
@@ -53,9 +71,168 @@ async function waitForInbox(ms) {
     if (await inboxReady()) {
       return true;
     }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await sleep(1000);
   }
   return false;
+}
+
+function accountCredentials() {
+  const file = path.resolve(sessionDir, "..", "..", "credentials", "proton-bridge.json");
+  try {
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    const user = String(data.user || "").trim();
+    const password = String(data.password || "");
+    if (!user || !password || password === "bridge-password") {
+      return null;
+    }
+    return { user, password };
+  } catch {
+    return null;
+  }
+}
+
+async function pageFacts() {
+  return page.evaluate(() => {
+    const visible = (element) => {
+      if (!element) {
+        return false;
+      }
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return style.visibility !== "hidden" && style.display !== "none" && rect.width > 0 && rect.height > 0;
+    };
+    const username = document.querySelector("#username, input[name='username'], input[autocomplete='username']");
+    const password = document.querySelector("#password, input[type='password']");
+    const totp = document.querySelector("#totp, input[name='totp'], input[autocomplete='one-time-code']");
+    return {
+      username: visible(username),
+      usernameFilled: Boolean(username && username.value),
+      password: visible(password),
+      passwordFilled: Boolean(password && password.value),
+      totp: visible(totp),
+      text: (document.body && document.body.innerText ? document.body.innerText : "").slice(0, 1500),
+    };
+  });
+}
+
+function loginStep(facts) {
+  const folded = String(facts.text || "").toLowerCase();
+  if (facts.totp || /verification code|authenticator app|two-factor|2fa/.test(folded)) {
+    return "challenge";
+  }
+  if (/captcha|i'm not a robot|select all/.test(folded)) {
+    return "challenge";
+  }
+  if (/incorrect password|wrong password|invalid password|password is incorrect/.test(folded)) {
+    return "rejected";
+  }
+  return "";
+}
+
+async function typeInto(selector, value) {
+  const handle = await page.waitForSelector(selector, { timeout: 8000 });
+  await handle.click({ clickCount: 3 });
+  await page.keyboard.press("Backspace");
+  await handle.type(value, { delay: 12 });
+}
+
+async function submitForm() {
+  const clicked = await page.evaluate(() => {
+    const button = document.querySelector("form button[type='submit'], button[type='submit']");
+    if (!button) {
+      return false;
+    }
+    button.click();
+    return true;
+  });
+  if (!clicked) {
+    await page.keyboard.press("Enter");
+  }
+}
+
+async function keepSignedIn() {
+  await page.evaluate(() => {
+    const box = document.querySelector("#staySignedIn, input[name='staySignedIn'], input[name='persistent']");
+    if (box && !box.checked) {
+      box.click();
+    }
+  });
+}
+
+async function signIn() {
+  const creds = accountCredentials();
+  await openMail();
+  const deadline = Date.now() + 40000;
+  let typedPassword = false;
+  while (Date.now() < deadline) {
+    if (await inboxReady()) {
+      await dismissPrompts();
+      return "inbox";
+    }
+    let facts;
+    try {
+      facts = await Promise.race([
+        pageFacts(),
+        sleep(5000).then(() => null),
+      ]);
+    } catch {
+      facts = null;
+    }
+    if (!facts) {
+      await sleep(500);
+      continue;
+    }
+    const step = loginStep(facts);
+    if (step) {
+      return step;
+    }
+    if (!creds) {
+      return "login";
+    }
+    try {
+      if (facts.username && facts.password) {
+        if (!facts.usernameFilled) {
+          await typeInto("#username, input[name='username'], input[autocomplete='username']", creds.user);
+        }
+        if (!typedPassword) {
+          await keepSignedIn();
+          if (!facts.passwordFilled) {
+            await typeInto("#password, input[type='password']", creds.password);
+          }
+          typedPassword = true;
+        }
+        await submitForm();
+        await sleep(1500);
+        continue;
+      }
+      if (facts.username && !facts.usernameFilled) {
+        await typeInto("#username, input[name='username'], input[autocomplete='username']", creds.user);
+        await submitForm();
+        await sleep(1000);
+        continue;
+      }
+      if (facts.password && !typedPassword) {
+        await keepSignedIn();
+        if (!facts.passwordFilled) {
+          await typeInto("#password, input[type='password']", creds.password);
+        }
+        typedPassword = true;
+        await submitForm();
+        await sleep(1500);
+        continue;
+      }
+    } catch {
+      await sleep(700);
+      continue;
+    }
+    await sleep(700);
+  }
+  if (await inboxReady()) {
+    await dismissPrompts();
+    return "inbox";
+  }
+  const facts = await pageFacts().catch(() => null);
+  return (facts && loginStep(facts)) || "login";
 }
 
 async function clickTestId(id) {
@@ -64,15 +241,29 @@ async function clickTestId(id) {
 }
 
 async function clickLabel(pattern) {
-  const buttons = await page.$$("button");
-  for (const button of buttons) {
-    const label = await page.evaluate((element) => element.innerText || element.getAttribute("aria-label") || "", button);
-    if (pattern.test(label.trim())) {
-      await button.click();
-      return true;
+  const clicked = await page.evaluate((source) => {
+    const pattern = new RegExp(source, "i");
+    const nodes = [...document.querySelectorAll("button, a")];
+    for (const node of nodes) {
+      const label = (node.innerText || node.getAttribute("aria-label") || "").trim();
+      if (pattern.test(label)) {
+        node.click();
+        return true;
+      }
     }
+    return false;
+  }, pattern.source);
+  return clicked;
+}
+
+async function dismissPrompts() {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const clicked = await clickLabel(/peut-être plus tard|maybe later|not now|fermer cette bannière|close this banner|no thanks/i).catch(() => false);
+    if (!clicked) {
+      return;
+    }
+    await sleep(400);
   }
-  return false;
 }
 
 async function typeBody(text) {
@@ -89,15 +280,34 @@ async function typeBody(text) {
 }
 
 async function sendDelivery(address, token) {
-  await clickTestId("sidebar:compose");
+  await dismissPrompts();
+  const opened = await page.evaluate(() => {
+    const visible = (element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    const candidates = [...document.querySelectorAll('[data-testid="sidebar:compose"], [data-testid*="compose"]')];
+    const button = candidates.find(visible) || [...document.querySelectorAll("button")].find((element) => /nouveau message|new message/i.test(element.innerText || ""));
+    if (!button) {
+      return false;
+    }
+    button.click();
+    return true;
+  });
+  if (!opened) {
+    await clickTestId("sidebar:compose");
+  }
   const to = await page.waitForSelector(
-    '[data-testid="composer:to-input"], [data-testid="composer:to"] input, input[placeholder*="To" i]',
+    '[data-testid="composer:to-input"], [data-testid="composer:to"] input, input[placeholder*="To" i], input[placeholder*="Destinataire" i]',
     { timeout: 15000 },
   );
   await to.click();
   await to.type(address, { delay: 8 });
   await page.keyboard.press("Enter");
-  const subject = await page.waitForSelector('[data-testid="composer:subject"], input[placeholder*="Subject" i]', { timeout: 10000 });
+  const subject = await page.waitForSelector(
+    '[data-testid="composer:subject"], input[placeholder*="Subject" i], input[placeholder*="Sujet" i]',
+    { timeout: 10000 },
+  );
   await subject.click();
   await subject.type("Delivery check");
   await typeBody(
@@ -107,7 +317,7 @@ async function sendDelivery(address, token) {
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const dialog = await page.$('[role="dialog"]');
   if (dialog) {
-    await clickLabel(/send anyway|send without|continue|^send$/i);
+    await clickLabel(/send anyway|send without|continue|^send$|envoyer quand même|envoyer sans|continuer|^envoyer$/i);
   }
 }
 
@@ -154,7 +364,7 @@ async function removeToken(token) {
       break;
     }
     await item.click();
-    const trashed = await clickLabel(/trash|delete/i);
+    const trashed = await clickLabel(/trash|delete|corbeille|supprimer/i);
     if (!trashed) {
       const button = await page.$('[data-testid="toolbar:movetotrash"]');
       if (!button) {
@@ -175,8 +385,23 @@ async function handle(request) {
     const kind = kindOf(page.url());
     return { kind };
   }
+  if (request.op === "login") {
+    try {
+      return { step: await signIn() };
+    } catch {
+      return { step: "login" };
+    }
+  }
   if (request.op === "check") {
-    const signedIn = await waitForInbox(180000);
+    await openMail();
+    let signedIn = await inboxReady();
+    if (!signedIn) {
+      const step = await signIn();
+      if (step === "rejected" || step === "challenge") {
+        return { status: "signin", step };
+      }
+      signedIn = step === "inbox" || (await inboxReady());
+    }
     if (!signedIn) {
       return { status: "signin" };
     }

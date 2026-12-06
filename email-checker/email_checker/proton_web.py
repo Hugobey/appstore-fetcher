@@ -27,12 +27,34 @@ def chrome_path() -> str | None:
 
 
 def check_address(address: str, token: str, wait: float) -> str:
-    """Return ok, reject, signin, or unknown."""
-    payload = _request({"op": "check", "address": address, "token": token, "wait": wait}, timeout=wait + 220)
+    """Return ok, reject, signin, signin_rejected, signin_challenge, or unknown."""
+    payload = _request({"op": "check", "address": address, "token": token, "wait": wait}, timeout=wait + 90)
+    return _status(payload)
+
+
+def sign_in() -> str:
+    """Sign in with the saved Proton login. Return inbox, login, rejected, or challenge."""
+    payload = _request({"op": "login"}, timeout=70)
+    if payload.get("error"):
+        raise RuntimeError(payload["error"])
+    step = str(payload.get("step") or "login")
+    if step in {"inbox", "login", "rejected", "challenge"}:
+        return step
+    return "login"
+
+
+def _status(payload: dict) -> str:
     if payload.get("error") and payload.get("status") != "signin":
         raise RuntimeError(payload["error"])
     status = str(payload.get("status") or "unknown")
-    if status in {"ok", "reject", "signin", "unknown"}:
+    if status == "signin":
+        step = str(payload.get("step") or "")
+        if step == "rejected":
+            return "signin_rejected"
+        if step == "challenge":
+            return "signin_challenge"
+        return "signin"
+    if status in {"ok", "reject", "unknown"}:
         return status
     return "unknown"
 
