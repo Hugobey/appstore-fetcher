@@ -7,14 +7,27 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from email_checker.cli import main
-from email_checker.ui import verdict_lines
+from email_checker.ui import report_lines
 from email_checker.verify import EmailCheck
 
 
 def _kept(address, progress=None):
     if progress is not None:
         progress("Checking the address.")
-    return EmailCheck(address.strip().lower(), True, "proton", "Proton did not report this address as invalid.")
+    return EmailCheck(
+        address.strip().lower(),
+        True,
+        "valid",
+        "",
+        "VALID",
+        (
+            ("ok", "Syntax", "Valid"),
+            ("ok", "Domain", "Exists"),
+            ("ok", "MX Records", "Found"),
+            ("ok", "SMTP Connection", "Successful"),
+            ("ok", "Recipient", "Accepted"),
+        ),
+    )
 
 
 class CliTests(unittest.TestCase):
@@ -44,18 +57,65 @@ class CliTests(unittest.TestCase):
             code = main([], isatty=False, check=_kept, show_status=False)
         self.assertEqual(code, 2)
 
-    def test_a_pipe_prints_a_plain_row(self):
+    def test_a_pipe_prints_the_report(self):
         output = io.StringIO()
         with redirect_stdout(output):
             code = main(["ada@gmail.com"], isatty=False, check=_kept, show_status=False)
         self.assertEqual(code, 0)
-        self.assertIn("ada@gmail.com\tkeep\tproton\t", output.getvalue())
+        text = output.getvalue()
+        self.assertIn("EMAIL: ada@gmail.com", text)
+        self.assertIn("[✓] Recipient: Accepted", text)
+        self.assertIn("RESULT: VALID", text)
 
-    def test_verdict_lines_name_the_outcome(self):
-        kept = EmailCheck("ada@gmail.com", True, "proton", "Proton did not report this address as invalid.")
-        dropped = EmailCheck("ada@studio.com", False, "proton_reject", "Proton reported that this mailbox does not exist.")
-        self.assertEqual(verdict_lines(kept, colored=False)[1], "Kept · no invalid reply")
-        self.assertEqual(verdict_lines(dropped, colored=False)[1], "Dropped · no mailbox")
+    def test_report_lines_name_the_outcome(self):
+        kept = _kept("ada@gmail.com")
+        dropped = EmailCheck(
+            "founder@somecompany.com",
+            False,
+            "nxdomain",
+            "Domain does not exist",
+            "INVALID",
+            (
+                ("ok", "Syntax", "Valid"),
+                ("bad", "Domain", "Does not exist"),
+                ("bad", "MX Records", "Not found"),
+            ),
+        )
+        unknown = EmailCheck(
+            "founder@somecompany.com",
+            True,
+            "unknown",
+            "Server does not disclose mailbox validity",
+            "UNKNOWN",
+            (
+                ("ok", "Syntax", "Valid"),
+                ("ok", "Domain", "Exists"),
+                ("ok", "MX Records", "Found"),
+                ("ok", "SMTP Connection", "Successful"),
+                ("unknown", "Recipient", "Cannot be determined"),
+            ),
+        )
+        kept_text = "\n".join(report_lines(kept, colored=False))
+        dropped_text = "\n".join(report_lines(dropped, colored=False))
+        unknown_text = "\n".join(report_lines(unknown, colored=False))
+        self.assertIn("RESULT: VALID", kept_text)
+        self.assertNotIn("REASON:", kept_text)
+        self.assertIn("[✗] Domain: Does not exist", dropped_text)
+        self.assertIn("RESULT: INVALID", dropped_text)
+        self.assertIn("REASON: Domain does not exist", dropped_text)
+        self.assertIn("[?] Recipient: Cannot be determined", unknown_text)
+        self.assertIn("RESULT: UNKNOWN", unknown_text)
+        self.assertIn("REASON: Server does not disclose mailbox validity", unknown_text)
+
+    def test_an_invalid_result_exits_1(self):
+        def dropped(address, progress=None):
+            return EmailCheck(address, False, "syntax", "Address is malformed", "INVALID", (("bad", "Syntax", "Invalid"),))
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(["nope"], isatty=False, check=dropped, show_status=False)
+        self.assertEqual(code, 1)
+        self.assertIn("RESULT: INVALID", output.getvalue())
 
 
 if __name__ == "__main__":

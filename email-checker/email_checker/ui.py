@@ -84,42 +84,28 @@ class Loader:
             index += 1
 
 
-def verdict_lines(result, *, colored: bool) -> list[str]:
-    word, label = _labels(result)
-    tone = KEEP if result.ok else DROP
-    lines = [
-        paint(result.address, PAPER, colored),
-        paint(f"{word} · {label}", tone, colored),
-    ]
-    if result.detail:
-        lines.append(paint(result.detail, MIST, colored))
+UNKNOWN = (196, 164, 92)
+_MARKS = {"ok": "✓", "bad": "✗", "unknown": "?"}
+_TONES = {"ok": KEEP, "bad": DROP, "unknown": UNKNOWN}
+_RESULTS = {"VALID": KEEP, "INVALID": DROP, "CATCH-ALL": UNKNOWN, "UNKNOWN": UNKNOWN}
+
+
+def report_lines(result, *, colored: bool) -> list[str]:
+    """The check report. One line per step, then the classification."""
+    lines = [paint(f"EMAIL: {result.address}", PAPER, colored), ""]
+    for mark, name, value in getattr(result, "steps", ()) or ():
+        symbol = _MARKS.get(mark, "?")
+        lines.append(paint(f"[{symbol}] {name}: {value}", _TONES.get(mark, MIST), colored))
+    lines.append("")
+    label = result.result or ("INVALID" if not result.ok else "UNKNOWN")
+    lines.append(paint(f"RESULT: {label}", _RESULTS.get(label, MIST), colored))
+    if label != "VALID" and result.detail:
+        lines.append(paint(f"REASON: {result.detail}", MIST, colored))
+    note = getattr(result, "note", "")
+    if note:
+        lines.append(paint(f"NOTE: {note}", MIST, colored))
     return lines
 
 
-def _labels(result) -> tuple[str, str]:
-    reason = result.reason
-    if reason == "syntax":
-        return "Dropped", "not an email"
-    if reason == "disposable":
-        return "Dropped", "disposable"
-    if reason in {"nxdomain", "no_mail", "null_mx"}:
-        return "Dropped", "no mail server"
-    if reason == "reserved":
-        return "Kept", "sample address"
-    if reason in {"mx", "a"}:
-        return "Kept", "accepts mail"
-    if reason == "dns_unchecked":
-        return "Kept", "DNS did not answer"
-    if reason == "proton":
-        return "Kept", "no invalid reply"
-    if reason == "proton_unchecked":
-        return "Kept", "could not check"
-    if reason == "proton_unconfigured":
-        return "Kept", "Proton is not connected"
-    if reason == "proton_signin":
-        return "Kept", "sign in to Proton"
-    if reason == "proton_reject":
-        return "Dropped", "no mailbox"
-    if result.ok:
-        return "Kept", reason or "kept"
-    return "Dropped", reason or "dropped"
+def verdict_lines(result, *, colored: bool) -> list[str]:
+    return report_lines(result, colored=colored)

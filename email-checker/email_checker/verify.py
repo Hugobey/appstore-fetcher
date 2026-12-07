@@ -1,10 +1,9 @@
 """Decide whether an address is usable on a prospect list.
 
-A search drops an address when the syntax is unusable, the domain is disposable,
-the domain does not accept mail, or Proton reports the mailbox as invalid. The
-mailbox check sends a short delivery check through Proton Mail Bridge. A timeout
-is not proof the mailbox is bad, so that address stays. Documentation domains
-(.example, .test, .invalid, .localhost) stay as well and are not sent.
+Syntax, disposable domains, and DNS run first. A domain that accepts mail is
+then checked with SMTP RCPT TO. The checker does not send a message. A timeout,
+a blocked probe, or a server that accepts every recipient is not treated as a
+confirmed mailbox. Documentation domains stay so sample data is left intact.
 """
 
 from __future__ import annotations
@@ -13,11 +12,10 @@ import re
 from dataclasses import dataclass
 
 from email_checker.disposable import is_disposable
-from email_checker.dns_lookup import lookup_mail
+from email_checker.dns_lookup import lookup_mail, lookup_mx_hosts
 
 _EMAIL = re.compile(r"^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$")
 _RESERVED_TLDS = frozenset({"example", "invalid", "test", "localhost"})
-_REJECT_DNS = frozenset({"nxdomain", "no_mail", "null_mx"})
 _ROLES = frozenset({
     "admin",
     "administrator",
@@ -45,6 +43,9 @@ class EmailCheck:
     ok: bool
     reason: str
     detail: str = ""
+    result: str = ""
+    steps: tuple = ()
+    note: str = ""
 
 
 def check_address(
@@ -52,47 +53,70 @@ def check_address(
     *,
     lookup=None,
     domains: frozenset[str] | None = None,
-    proton=None,
+    smtp=None,
     progress=None,
 ) -> EmailCheck:
-    """Return ok=False when the address should leave the final list."""
+    """Return ok=False only when the address should leave the final list."""
     address = (value or "").strip().lower()
     _tell(progress, "Checking the address format.")
     if not _syntax_ok(address):
-        return EmailCheck(address, False, "syntax", "The address is not a usable email.")
+        return _done(
+            address,
+            False,
+            "syntax",
+            "INVALID",
+            "Address is malformed",
+            (("bad", "Syntax", "Invalid"),),
+        )
+    syntax = ("ok", "Syntax", "Valid")
     domain = address.rsplit("@", 1)[1]
     tld = domain.rsplit(".", 1)[-1]
     if tld in _RESERVED_TLDS:
-        return EmailCheck(address, True, "reserved", "Documentation domain. Kept for sample data.")
-    _tell(progress, "Checking the disposable-domain list.")
-    if is_disposable(domain, domains):
-        return EmailCheck(address, False, "disposable", "The domain is a disposable mailbox provider.")
-    _tell(progress, "Checking whether the domain accepts mail.")
-    status = (lookup or lookup_mail)(domain)
-    local = _from_dns(address, status)
-    if not local.ok:
-        return local
-    if proton is False or (proton is None and _proton_mode() == "off"):
-        return local
-    if proton is None and _proton_mode() == "missing":
-        return EmailCheck(
+        return _done(
             address,
             True,
-            "proton_unconfigured",
-            "Proton is not connected, so no delivery check was sent. The address was kept.",
+            "reserved",
+            "UNKNOWN",
+            "Reserved domain is not probed",
+            (syntax, ("unknown", "Domain", "Reserved")),
+            _role_note(address),
         )
-    if proton is None and _bridge_ready() is False:
-        if _saved_login():
-            _tell(progress, "Sending a delivery check through Proton Mail.")
-        else:
-            _tell(progress, "Opening Proton Mail. Sign in if the window asks.")
-    else:
-        _tell(progress, "Sending a delivery check through Proton.")
+    _tell(progress, "Checking the disposable-domain list.")
+    if is_disposable(domain, domains):
+        return _done(
+            address,
+            False,
+            "disposable",
+            "INVALID",
+            "Disposable mailbox provider",
+            (syntax, ("bad", "Domain", "Disposable")),
+        )
+    _tell(progress, "Checking whether the domain accepts mail.")
+    status = (lookup or lookup_mail)(domain)
+    dns_result = _from_dns(address, status, syntax)
+    if dns_result is not None:
+        return dns_result
+    if not _smtp_on(smtp):
+        return _done(
+            address,
+            True,
+            "unchecked",
+            "UNKNOWN",
+            "Mailbox was not checked",
+            (syntax, ("ok", "Domain", "Exists"), _mx_step(status), ("unknown", "Recipient", "Cannot be determined")),
+            _role_note(address),
+        )
+    _tell(progress, "Checking the recipient with the mail server.")
+    hosts = _hosts(domain, status, lookup)
     try:
-        verdict = _proton_status(address, proton)
-    except Exception as exc:
-        return EmailCheck(address, True, "proton_unchecked", _unchecked(str(exc)))
-    return _from_proton(address, verdict)
+        verdict = _smtp_verdict(address, hosts, smtp)
+    except Exception:
+        verdict = _unknown_verdict("failed", "Mail server did not accept a connection")
+    return _from_smtp(address, status, syntax, verdict)
+
+
+def _done(address, ok, reason, result, detail, steps, note="") -> EmailCheck:
+    return EmailCheck(address, ok, reason, detail, result, tuple(steps), note)
 
 
 def _tell(progress, message: str) -> None:
@@ -100,90 +124,143 @@ def _tell(progress, message: str) -> None:
         progress(message)
 
 
-def _proton_mode() -> str:
-    from email_checker.proton_check import mode
-    return mode()
+def _smtp_on(smtp) -> bool:
+    if smtp is False:
+        return False
+    if smtp is not None:
+        return True
+    from email_checker.smtp_check import enabled
+    return enabled()
 
 
-def _bridge_ready() -> bool:
-    from email_checker.proton_check import bridge_listening
-    return bridge_listening()
+def _hosts(domain: str, status: str, lookup) -> list[str]:
+    if lookup is None and status == "mx":
+        return lookup_mx_hosts(domain) or [domain]
+    if status == "a":
+        return [domain]
+    return [domain]
 
 
-def _saved_login() -> bool:
-    from email_checker.proton_check import load_config
-    return load_config() is not None
+def _smtp_verdict(address: str, hosts: list[str], smtp):
+    if smtp is None:
+        from email_checker.smtp_check import probe
+        return probe(address, hosts)
+    try:
+        return smtp(address, hosts)
+    except TypeError:
+        return smtp(address)
 
 
-def _proton_status(address: str, proton) -> str:
-    checker = proton
-    if checker is None:
-        from email_checker.proton_check import probe_address
-        checker = probe_address
-    verdict = checker(address)
-    text = str(getattr(verdict, "status", verdict) or "").strip().lower()
-    if text in {"ok", "reject", "signin", "signin_rejected", "signin_challenge", "unknown"}:
-        return text
-    return "unknown"
+def _unknown_verdict(connection: str, detail: str):
+    from email_checker.smtp_check import SmtpVerdict
+    return SmtpVerdict(connection, "skipped", "unknown", detail)
 
 
-def _from_proton(address: str, status: str) -> EmailCheck:
-    role = _role_note(address)
-    if status == "ok":
-        return EmailCheck(
+def _from_smtp(address: str, status: str, syntax, verdict) -> EmailCheck:
+    steps = [syntax, ("ok", "Domain", "Exists"), _mx_step(status)]
+    connection = getattr(verdict, "connection", "failed")
+    recipient = getattr(verdict, "recipient", "skipped")
+    catchall = getattr(verdict, "catchall", "unknown")
+    detail = getattr(verdict, "detail", "") or ""
+    if connection == "ok":
+        steps.append(("ok", "SMTP Connection", "Successful"))
+    elif connection == "timeout":
+        steps.append(("unknown", "SMTP Connection", "Timed out"))
+    elif connection == "refused":
+        steps.append(("bad", "SMTP Connection", "Refused"))
+    elif connection == "skipped":
+        steps.append(("unknown", "SMTP Connection", "Not attempted"))
+    else:
+        steps.append(("bad", "SMTP Connection", "Failed"))
+    if recipient == "accepted" and catchall == "no":
+        steps.append(("ok", "Recipient", "Accepted"))
+        return _done(address, True, "valid", "VALID", "", steps, _role_note(address))
+    if recipient == "accepted" and catchall == "yes":
+        steps.append(("unknown", "Recipient", "Catch-all"))
+        return _done(
             address,
             True,
-            "proton",
-            "Proton did not report this address as invalid. The address was kept." + role,
+            "catch_all",
+            "CATCH-ALL",
+            detail or "Domain accepts arbitrary recipients",
+            steps,
+            _role_note(address),
         )
-    if status == "reject":
-        return EmailCheck(address, False, "proton_reject", "Proton reported that this mailbox does not exist.")
-    if status == "signin":
-        return EmailCheck(
+    if recipient == "rejected":
+        steps.append(("bad", "Recipient", "Rejected"))
+        return _done(
             address,
-            True,
-            "proton_signin",
-            "Sign in to Proton Mail in the browser window. The address was kept.",
+            False,
+            "invalid",
+            "INVALID",
+            detail or "Mail server rejected this recipient",
+            steps,
         )
-    if status == "signin_rejected":
-        return EmailCheck(
-            address,
-            True,
-            "proton_signin",
-            "Proton did not accept the saved password. Sign in in the browser window. The address was kept.",
-        )
-    if status == "signin_challenge":
-        return EmailCheck(
-            address,
-            True,
-            "proton_signin",
-            "Proton is waiting for a verification code in the browser window. The address was kept.",
-        )
-    return EmailCheck(address, True, "proton_unchecked", "Proton did not answer. The address was kept.")
+    steps.append(("unknown", "Recipient", "Cannot be determined"))
+    return _done(
+        address,
+        True,
+        "unknown",
+        "UNKNOWN",
+        detail or "Server does not disclose mailbox validity",
+        steps,
+        _role_note(address),
+    )
 
 
-def _unchecked(problem: str) -> str:
-    text = (problem or "").strip()
-    if text:
-        return f"Proton did not answer ({text}). The address was kept."
-    return "Proton did not answer. The address was kept."
+def _mx_step(status: str) -> tuple[str, str, str]:
+    if status == "a":
+        return ("ok", "MX Records", "Implicit")
+    return ("ok", "MX Records", "Found")
+
+
+def _from_dns(address: str, status: str, syntax) -> EmailCheck | None:
+    domain_ok = ("ok", "Domain", "Exists")
+    if status in {"mx", "a"}:
+        return None
+    if status == "unknown":
+        return _done(
+            address,
+            True,
+            "dns_unchecked",
+            "UNKNOWN",
+            "DNS lookup timed out",
+            (syntax, ("unknown", "Domain", "DNS did not answer")),
+            _role_note(address),
+        )
+    if status == "nxdomain":
+        return _done(
+            address,
+            False,
+            "nxdomain",
+            "INVALID",
+            "Domain does not exist",
+            (syntax, ("bad", "Domain", "Does not exist"), ("bad", "MX Records", "Not found")),
+        )
+    if status == "null_mx":
+        return _done(
+            address,
+            False,
+            "null_mx",
+            "INVALID",
+            "Domain does not accept mail",
+            (syntax, domain_ok, ("bad", "MX Records", "Null MX")),
+        )
+    return _done(
+        address,
+        False,
+        "no_mail",
+        "INVALID",
+        "Domain does not accept mail",
+        (syntax, domain_ok, ("bad", "MX Records", "Not found")),
+    )
 
 
 def _role_note(address: str) -> str:
     local = address.split("@", 1)[0]
     if local in _ROLES:
-        return " It is a role mailbox."
+        return "Role mailbox"
     return ""
-
-
-def _from_dns(address: str, status: str) -> EmailCheck:
-    if status in {"mx", "a"}:
-        return EmailCheck(address, True, status, "The domain accepts mail.")
-    if status == "unknown":
-        return EmailCheck(address, True, "dns_unchecked", "DNS did not answer. The address was kept.")
-    if status in _REJECT_DNS:
-        return EmailCheck(address, False, status, "The domain does not accept mail.")
-    return EmailCheck(address, False, "no_mail", "The domain does not accept mail.")
 
 
 def _syntax_ok(address: str) -> bool:
