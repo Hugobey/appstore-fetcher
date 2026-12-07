@@ -351,21 +351,22 @@ async function sendDelivery(address, token) {
   }
 }
 
-function invalidNotice(text, address, token) {
-  const folded = text.toLowerCase();
-  const namesAddress = folded.includes(address.toLowerCase()) || folded.includes(token.toLowerCase()) || folded.includes("delivery check");
-  if (!namesAddress) {
-    return false;
-  }
+function failureText(text) {
+  const folded = (text || "").toLowerCase();
   return [
     "5.1.1",
     "5.1.10",
     "user unknown",
     "does not exist",
     "doesn't exist",
+    "doesn’t exist",
     "n'existe pas",
     "n’existe pas",
     "undelivered",
+    "wasn't delivered",
+    "was not delivered",
+    "couldn't be found",
+    "could not be found",
     "delivery failed",
     "no such user",
     "recipient not found",
@@ -376,53 +377,194 @@ function invalidNotice(text, address, token) {
     "echec de",
     "non remis",
     "n'a pas pu être",
+    "n’a pas pu être",
+    "n'a pas été remis",
+    "n’a pas été remis",
   ].some((phrase) => folded.includes(phrase));
 }
 
-async function visibleMailText() {
-  const chunks = [];
-  const main = await page.evaluate(() => (document.body && document.body.innerText ? document.body.innerText.slice(0, 12000) : "")).catch(() => "");
-  if (main) {
-    chunks.push(main);
-  }
-  for (const frame of page.frames()) {
-    const text = await frame.evaluate(() => (document.body && document.body.innerText ? document.body.innerText.slice(0, 8000) : "")).catch(() => "");
-    if (text) {
-      chunks.push(text);
-    }
-  }
-  return chunks.join("\n");
+function mailboxRoot() {
+  const match = page.url().match(/^(https:\/\/mail\.proton\.me\/u\/\d+)/);
+  return match ? match[1] : "https://mail.proton.me/u/0";
 }
 
-async function openMatchingMessage(address, token) {
-  return page.evaluate((address, token) => {
-    const needleAddress = address.toLowerCase();
-    const needleToken = token.toLowerCase();
-    const items = [...document.querySelectorAll('[data-testid^="message-item"], [data-element-id][role="region"]')];
-    const item = items.find((element) => {
-      const text = (element.innerText || "").toLowerCase();
-      return text.includes(needleToken) || text.includes("delivery check") || text.includes(needleAddress) || /échec|undelivered|non remis|mailer-daemon|delivery status/.test(text);
-    });
-    if (!item) {
+function outgoingRow(text) {
+  return /\benvoyés\b|\bbrouillons\b|\bsent\b|\bdrafts?\b/i.test(text || "");
+}
+
+function replyRow(text, address, token) {
+  const folded = (text || "").toLowerCase();
+  if (outgoingRow(folded) && !failureText(folded)) {
+    return false;
+  }
+  return folded.includes(token.toLowerCase())
+    || folded.includes(address.toLowerCase())
+    || failureText(folded)
+    || /mailer-daemon|delivery status/.test(folded);
+}
+
+function bodyRejects(text, address, token) {
+  if (!failureText(text)) {
+    return false;
+  }
+  const folded = text.toLowerCase();
+  return folded.includes(address.toLowerCase()) || folded.includes(token.toLowerCase()) || folded.includes("delivery check");
+}
+
+async function composerRejection(address) {
+  const text = await page.evaluate(() => {
+    const composers = [...document.querySelectorAll(".composer-blur-container")];
+    const root = composers[composers.length - 1] || [...document.querySelectorAll("[data-testid='composer:address']")].pop();
+    if (!root) {
+      return "";
+    }
+    const typed = [...root.querySelectorAll("input, textarea")].map((field) => field.value || "").join(" ");
+    return `${root.innerText || ""}\n${typed}`;
+  }).catch(() => "");
+  if (!text.toLowerCase().includes(address.toLowerCase())) {
+    return false;
+  }
+  return /cette adresse n['’]existe pas|this address (does not|doesn't|doesn’t) exist|address does not exist|adresse introuvable|recipient not found|user unknown|no such user/i.test(text);
+}
+
+async function messageItems() {
+  return page.evaluate(() => {
+    const seen = new Set();
+    const items = [];
+    for (const element of document.querySelectorAll("[data-shortcut-target='item-container']")) {
+      const id = element.getAttribute("data-element-id") || "";
+      if (!id || seen.has(id)) {
+        continue;
+      }
+      seen.add(id);
+      items.push({ id, text: (element.innerText || "").replace(/\s+/g, " ").toLowerCase() });
+    }
+    return items;
+  });
+}
+
+async function readOpenedMessage() {
+  await page.waitForSelector("iframe[data-testid='content-iframe']", { timeout: 8000 }).catch(() => {});
+  const header = await page.evaluate(() => [...document.querySelectorAll("[data-testid^='message-view-']")]
+    .map((view) => view.innerText || "")
+    .join("\n")
+    .slice(0, 4000)).catch(() => "");
+  const bodies = [];
+  for (const frame of page.frames()) {
+    if (/rooster|ai-assistant|storage\.html/i.test(frame.url())) {
+      continue;
+    }
+    const text = await frame.evaluate(() => {
+      if (document.querySelector("[data-testid='sidebar:compose'], [contenteditable='true']")) {
+        return "";
+      }
+      return document.body && document.body.innerText ? document.body.innerText.slice(0, 12000) : "";
+    }).catch(() => "");
+    if (text.trim()) {
+      bodies.push(text);
+    }
+  }
+  return `${header}\n${bodies.join("\n")}`;
+}
+
+async function openItem(id) {
+  const opened = await page.evaluate((itemId) => {
+    const element = [...document.querySelectorAll("[data-shortcut-target='item-container']")].find((item) => item.getAttribute("data-element-id") === itemId);
+    if (!element) {
       return false;
     }
-    item.click();
+    element.click();
     return true;
-  }, address, token);
+  }, id);
+  if (!opened) {
+    return "";
+  }
+  await sleep(800);
+  await page.evaluate(() => {
+    for (const header of document.querySelectorAll("[data-testid^='message-header-collapsed']")) {
+      header.click();
+    }
+  }).catch(() => {});
+  return readOpenedMessage();
 }
 
-async function watchInbox(address, token, waitSeconds) {
-  const deadline = Date.now() + Math.max(0, waitSeconds) * 1000;
-  while (Date.now() <= deadline) {
-    const text = await visibleMailText();
-    if (invalidNotice(text, address, token)) {
+async function messageHasToken(token) {
+  const needle = token.toLowerCase();
+  for (const frame of page.frames()) {
+    const text = await frame.evaluate(() => (document.body && document.body.innerText) || "").catch(() => "");
+    if (text.toLowerCase().includes(needle)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function refusalInNewDraft(address, token, knownDrafts) {
+  const root = mailboxRoot();
+  await page.goto(`${root}/all-drafts`, { waitUntil: "domcontentloaded", timeout: 20000 }).catch(() => {});
+  await sleep(800);
+  const items = await messageItems().catch(() => []);
+  for (const item of items) {
+    if (knownDrafts.has(item.id) || !item.text.includes("delivery check")) {
+      continue;
+    }
+    const opened = await page.evaluate((itemId) => {
+      const element = [...document.querySelectorAll("[data-shortcut-target='item-container']")].find((row) => row.getAttribute("data-element-id") === itemId);
+      if (!element) {
+        return false;
+      }
+      element.click();
+      return true;
+    }, item.id);
+    if (!opened) {
+      continue;
+    }
+    await sleep(900);
+    if (await messageHasToken(token) && await composerRejection(address)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function watchInbox(address, token, waitSeconds, knownDrafts) {
+  const root = mailboxRoot();
+  const deadline = Date.now() + Math.max(5, waitSeconds) * 1000;
+  const composerDeadline = Date.now() + 8000;
+  while (Date.now() <= composerDeadline) {
+    if (await composerRejection(address)) {
       return "reject";
     }
-    const opened = await openMatchingMessage(address, token).catch(() => false);
-    if (opened) {
-      await sleep(1200);
-      const openedText = await visibleMailText();
-      if (invalidNotice(openedText, address, token)) {
+    const open = await page.$('[data-testid="composer:subject"]');
+    if (!open) {
+      break;
+    }
+    await sleep(400);
+  }
+  if (await composerRejection(address)) {
+    return "reject";
+  }
+  if (await refusalInNewDraft(address, token, knownDrafts || new Set())) {
+    return "reject";
+  }
+  const seen = new Set();
+  let folderIndex = 0;
+  const folders = ["inbox", "spam", "almost-all-mail"];
+  while (Date.now() <= deadline) {
+    const folder = folders[folderIndex % folders.length];
+    folderIndex += 1;
+    if (!page.url().includes(`/${folder}`)) {
+      await page.goto(`${root}/${folder}`, { waitUntil: "domcontentloaded", timeout: 20000 }).catch(() => {});
+      await sleep(700);
+    }
+    const items = await messageItems().catch(() => []);
+    for (const item of items) {
+      if (seen.has(item.id) || !replyRow(item.text, address, token)) {
+        continue;
+      }
+      const body = await openItem(item.id);
+      seen.add(item.id);
+      if (bodyRejects(body, address, token)) {
         return "reject";
       }
     }
@@ -495,8 +637,12 @@ async function handle(request) {
     if (!signedIn) {
       return { status: "signin" };
     }
+    const root = mailboxRoot();
+    await page.goto(`${root}/all-drafts`, { waitUntil: "domcontentloaded", timeout: 20000 }).catch(() => {});
+    await sleep(500);
+    const knownDrafts = new Set((await messageItems().catch(() => [])).map((item) => item.id));
     await sendDelivery(request.address, request.token);
-    return { status: await watchInbox(request.address, request.token, Number(request.wait) || 30) };
+    return { status: await watchInbox(request.address, request.token, Number(request.wait) || 30, knownDrafts) };
   }
   if (request.op === "clear") {
     return { removed: await removeToken(request.token || "") };
