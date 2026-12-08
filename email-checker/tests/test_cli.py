@@ -1,5 +1,6 @@
 import io
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -106,6 +107,60 @@ class CliTests(unittest.TestCase):
         self.assertIn("[?] Recipient: Cannot be determined", unknown_text)
         self.assertIn("RESULT: UNKNOWN", unknown_text)
         self.assertIn("REASON: Server does not disclose mailbox validity", unknown_text)
+
+    def test_several_addresses_are_printed_in_order(self):
+        def check(address, progress=None):
+            if address.startswith("bad"):
+                return EmailCheck(address, False, "syntax", "Address is malformed", "INVALID", (("bad", "Syntax", "Invalid"),))
+            return _kept(address)
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(
+                ["good@a.com", "bad-input", "good@b.com"],
+                isatty=False,
+                check=check,
+                show_status=False,
+            )
+        text = output.getvalue()
+        self.assertEqual(code, 1)
+        self.assertLess(text.index("EMAIL: good@a.com"), text.index("EMAIL: bad-input"))
+        self.assertLess(text.index("EMAIL: bad-input"), text.index("EMAIL: good@b.com"))
+        self.assertIn("Checked 3 addresses. 1 invalid.", text)
+
+    def test_commas_a_file_and_a_pipe_are_one_list(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(["Ada@One.com, ada@one.com, bob@two.com"], isatty=False, check=_kept, show_status=False)
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertEqual(text.count("RESULT: VALID"), 2)
+        self.assertIn("Checked 2 addresses.", text)
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "addresses.txt"
+            path.write_text("# ignore\n<cara@three.com>\n\nbob@two.com\n")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                code = main([str(path)], isatty=False, check=_kept, show_status=False)
+        self.assertEqual(code, 0)
+        self.assertIn("EMAIL: cara@three.com", output.getvalue())
+        self.assertNotIn("ignore", output.getvalue())
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(
+                [],
+                isatty=False,
+                check=_kept,
+                show_status=False,
+                read_stdin=lambda: "dana@four.com\n# skip\neve@five.com\n",
+            )
+        self.assertEqual(code, 0)
+        piped = output.getvalue()
+        self.assertIn("EMAIL: dana@four.com", piped)
+        self.assertIn("EMAIL: eve@five.com", piped)
+        self.assertNotIn("skip", piped)
 
     def test_an_invalid_result_exits_1(self):
         def dropped(address, progress=None):

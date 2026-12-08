@@ -4,7 +4,7 @@ Standalone checker for one question: should this address stay on a prospect list
 
 ## What it checks
 
-`./check-email` asks `What's the email address to check?` and then runs the checks in order.
+`./check-email` asks `What's the email address to check?` and then runs the checks in order. Several addresses can be given on that line, as separate arguments, in a file, or through a pipe. Up to four domains are checked at the same time. Addresses on one domain are checked one after another.
 
 An address is INVALID when any of these is true:
 
@@ -38,7 +38,11 @@ From the MobileGems folder:
 
 ```bash
 ./check-email
+./check-email founder@somecompany.com other@example.com
+./check-email addresses.txt
 ```
+
+A list file has one address per line. Commas work too. Lines that start with `#` are skipped. The same address is checked once.
 
 The command asks for the address, then prints one line per check:
 
