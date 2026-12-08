@@ -89,7 +89,17 @@ def main(
     rows = []
     exit_code = 0
     try:
-        results = _check_all(checker, addresses, status_on)
+        if len(addresses) == 1:
+            results = [_check(checker, addresses[0], status_on)]
+        else:
+            if status_on:
+                print(paint(f"Checking {len(addresses)} addresses.", MIST, colored))
+                print()
+            results = _check_together(
+                checker,
+                addresses,
+                None if as_json else lambda result: _print_report(result, colored),
+            )
     except KeyboardInterrupt:
         print("\nStopped.")
         return 130
@@ -98,9 +108,8 @@ def main(
         rows.append(row)
         if row["result"] == "INVALID" or (not row["result"] and not row["ok"]):
             exit_code = 1
-        if not as_json:
-            print("\n".join(report_lines(result, colored=colored)))
-            print()
+        if not as_json and len(addresses) == 1:
+            _print_report(result, colored)
     if not as_json and len(rows) > 1:
         invalid = sum(1 for row in rows if row["result"] == "INVALID" or (not row["result"] and not row["ok"]))
         summary = f"Checked {len(rows)} addresses."
@@ -165,15 +174,13 @@ def _pending_lines() -> str:
         lines.append(line)
 
 
-def _check_all(checker, addresses: list[str], status_on: bool):
-    if len(addresses) == 1:
-        return [_check(checker, addresses[0], status_on)]
-    loader = Loader(f"Checking {len(addresses)} addresses.", enabled=status_on)
-    with loader:
-        return _check_together(checker, addresses)
+def _print_report(result, colored: bool) -> None:
+    print("\n".join(report_lines(result, colored=colored)))
+    print()
 
 
-def _check_together(checker, addresses: list[str]):
+def _check_together(checker, addresses: list[str], on_result=None):
+    """Check different domains at the same time. Print each report as it finishes."""
     results = [None] * len(addresses)
     workers = min(_WORKERS, len(addresses))
     pool = ThreadPoolExecutor(max_workers=workers)
@@ -183,7 +190,10 @@ def _check_together(checker, addresses: list[str]):
             for index, address in enumerate(addresses)
         }
         for future in as_completed(futures):
-            results[futures[future]] = future.result()
+            result = future.result()
+            results[futures[future]] = result
+            if on_result is not None:
+                on_result(result)
     except KeyboardInterrupt:
         pool.shutdown(wait=False, cancel_futures=True)
         raise

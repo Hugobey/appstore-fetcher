@@ -1,6 +1,8 @@
 import io
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -124,9 +126,35 @@ class CliTests(unittest.TestCase):
             )
         text = output.getvalue()
         self.assertEqual(code, 1)
-        self.assertLess(text.index("EMAIL: good@a.com"), text.index("EMAIL: bad-input"))
-        self.assertLess(text.index("EMAIL: bad-input"), text.index("EMAIL: good@b.com"))
+        self.assertIn("EMAIL: good@a.com", text)
+        self.assertIn("EMAIL: bad-input", text)
+        self.assertIn("EMAIL: good@b.com", text)
         self.assertIn("Checked 3 addresses. 1 invalid.", text)
+
+    def test_a_list_is_checked_at_the_same_time(self):
+        current = []
+        peak = 0
+        guard = threading.Lock()
+
+        def check(address, progress=None):
+            nonlocal peak
+            with guard:
+                current.append(address)
+                peak = max(peak, len(current))
+            time.sleep(0.15)
+            with guard:
+                current.remove(address)
+            return _kept(address)
+
+        with redirect_stdout(io.StringIO()):
+            code = main(
+                ["a@one.com", "b@two.com", "c@three.com"],
+                isatty=False,
+                check=check,
+                show_status=False,
+            )
+        self.assertEqual(code, 0)
+        self.assertGreaterEqual(peak, 2)
 
     def test_commas_a_file_and_a_pipe_are_one_list(self):
         output = io.StringIO()

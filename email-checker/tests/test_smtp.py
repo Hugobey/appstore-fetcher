@@ -162,7 +162,7 @@ class SmtpDialogueTests(unittest.TestCase):
 
         with self.assertRaises(TimeoutError):
             _first_socket("mx.example", 25, 8, connect_to=connect_to, resolve=resolve)
-        self.assertEqual(len(allotted), 3)
+        self.assertEqual(len(allotted), 6)
         self.assertTrue(all(item <= 4.01 for item in allotted))
 
         slept = []

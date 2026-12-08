@@ -4,7 +4,7 @@ Standalone checker for one question: should this address stay on a prospect list
 
 ## What it checks
 
-`./check-email` asks `What's the email address to check?` and then runs the checks in order. Several addresses can be given on that line, as separate arguments, in a file, or through a pipe. Up to four domains are checked at the same time. Addresses on one domain are checked one after another.
+`./check-email` asks `What's the email address to check?` and then runs the checks in order. Several addresses can be given on that line, as separate arguments, in a file, or through a pipe. Up to four domains are checked at the same time, and each report is printed as soon as that address finishes. Addresses on one domain are checked one after another.
 
 An address is INVALID when any of these is true:
 

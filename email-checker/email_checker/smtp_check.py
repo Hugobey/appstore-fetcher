@@ -250,18 +250,16 @@ def _first_socket(host: str, port: int, timeout: float, connect_to=None, resolve
         found = lookup(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
         raise OSError(str(exc)) from exc
-    opener = connect_to or socket.create_connection
     last: Exception = TimeoutError("timed out")
-    tried = 0
-    for _family, _kind, _proto, _canon, sockaddr in found:
-        if tried >= 3:
-            break
+    for family, socktype, proto, _canon, sockaddr in _ipv4_first(found):
         remaining = deadline - time.monotonic()
         if remaining < 0.5:
             break
-        tried += 1
+        per_try = min(remaining, max(timeout / 2, 1.0))
         try:
-            return opener(sockaddr, min(remaining, max(timeout / 2, 1.0)))
+            if connect_to is not None:
+                return connect_to(sockaddr, per_try)
+            return _open_socket(family, socktype, proto, sockaddr, per_try)
         except (TimeoutError, socket.timeout) as exc:
             last = TimeoutError(str(exc) or "timed out")
         except OSError as exc:
@@ -269,6 +267,24 @@ def _first_socket(host: str, port: int, timeout: float, connect_to=None, resolve
     if isinstance(last, TimeoutError):
         raise TimeoutError("timed out")
     raise last
+
+
+def _ipv4_first(found):
+    """Try IPv4 before IPv6. Port 25 over IPv6 is often unreachable."""
+    ipv4 = [item for item in found if item[0] == socket.AF_INET]
+    other = [item for item in found if item[0] != socket.AF_INET]
+    return ipv4 + other
+
+
+def _open_socket(family, socktype, proto, sockaddr, timeout):
+    sock = socket.socket(family, socktype, proto)
+    try:
+        sock.settimeout(timeout)
+        sock.connect(sockaddr)
+    except Exception:
+        sock.close()
+        raise
+    return sock
 
 
 class _LiveSession:
