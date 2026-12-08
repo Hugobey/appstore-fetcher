@@ -250,16 +250,21 @@ def _first_socket(host: str, port: int, timeout: float, connect_to=None, resolve
         found = lookup(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
         raise OSError(str(exc)) from exc
+    if connect_to is not None:
+        return _try_in_order(found, deadline, timeout, connect_to)
+    return _race_connections(found, timeout, _open_socket)
+
+
+def _try_in_order(found, deadline, timeout, connect_to):
+    """Sequential hook used by tests. Each address shares the host budget."""
     last: Exception = TimeoutError("timed out")
-    for family, socktype, proto, _canon, sockaddr in _ipv4_first(found):
+    for _family, _socktype, _proto, _canon, sockaddr in found:
         remaining = deadline - time.monotonic()
         if remaining < 0.5:
             break
         per_try = min(remaining, max(timeout / 2, 1.0))
         try:
-            if connect_to is not None:
-                return connect_to(sockaddr, per_try)
-            return _open_socket(family, socktype, proto, sockaddr, per_try)
+            return connect_to(sockaddr, per_try)
         except (TimeoutError, socket.timeout) as exc:
             last = TimeoutError(str(exc) or "timed out")
         except OSError as exc:
@@ -269,11 +274,72 @@ def _first_socket(host: str, port: int, timeout: float, connect_to=None, resolve
     raise last
 
 
-def _ipv4_first(found):
-    """Try IPv4 before IPv6. Port 25 over IPv6 is often unreachable."""
-    ipv4 = [item for item in found if item[0] == socket.AF_INET]
-    other = [item for item in found if item[0] != socket.AF_INET]
-    return ipv4 + other
+def _both_families(records):
+    """A couple of IPv6 addresses and a couple of IPv4 addresses."""
+    ipv4 = [item for item in records if item[0] == socket.AF_INET][:2]
+    ipv6 = [item for item in records if item[0] == socket.AF_INET6][:2]
+    if ipv4 or ipv6:
+        return ipv6 + ipv4
+    return list(records)[:4]
+
+
+def _race_connections(records, timeout, open_socket):
+    """Open IPv4 and IPv6 together. Use whichever answers first."""
+    chosen = _both_families(records)
+    if not chosen:
+        raise TimeoutError("timed out")
+    deadline = time.monotonic() + timeout
+    winner = []
+    errors = []
+    lock = threading.Lock()
+    finished = threading.Event()
+
+    def attempt(family, socktype, proto, sockaddr):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        try:
+            sock = open_socket(family, socktype, proto, sockaddr, remaining)
+        except Exception as exc:
+            with lock:
+                errors.append(exc)
+                if len(errors) >= len(chosen):
+                    finished.set()
+            return
+        with lock:
+            if winner:
+                _close_quietly(sock)
+                return
+            winner.append(sock)
+            finished.set()
+
+    threads = [
+        threading.Thread(
+            target=attempt,
+            args=(family, socktype, proto, sockaddr),
+            daemon=True,
+        )
+        for family, socktype, proto, _canon, sockaddr in chosen
+    ]
+    for thread in threads:
+        thread.start()
+    finished.wait(max(0.0, deadline - time.monotonic()))
+    for thread in threads:
+        thread.join(0.05)
+    if winner:
+        return winner[0]
+    if not errors or any(isinstance(exc, (TimeoutError, socket.timeout)) for exc in errors):
+        raise TimeoutError("timed out")
+    if all(isinstance(exc, ConnectionRefusedError) for exc in errors):
+        raise ConnectionRefusedError("refused")
+    raise errors[-1]
+
+
+def _close_quietly(sock) -> None:
+    try:
+        sock.close()
+    except Exception:
+        return
 
 
 def _open_socket(family, socktype, proto, sockaddr, timeout):

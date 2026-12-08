@@ -5,10 +5,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import socket
+
 from email_checker.smtp_check import (
     SmtpVerdict,
     TlsRetry,
     _first_socket,
+    _race_connections,
     classify_reply,
     probe,
     reset_limits,
@@ -177,6 +180,25 @@ class SmtpDialogueTests(unittest.TestCase):
             _first_socket("mx.example", 25, 0.7, connect_to=slow, resolve=resolve)
         self.assertLess(time.monotonic() - started, 1.1)
         self.assertLess(len(slept), 6)
+
+    def test_ipv6_is_used_when_ipv4_stalls(self):
+        def open_socket(family, _socktype, _proto, _sockaddr, timeout):
+            if family == socket.AF_INET:
+                time.sleep(min(timeout, 0.4))
+                raise TimeoutError("timed out")
+            return "ipv6"
+
+        started = time.monotonic()
+        result = _race_connections(
+            [
+                (socket.AF_INET6, socket.SOCK_STREAM, 0, "", ("2001:db8::1", 25)),
+                (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("203.0.113.1", 25)),
+            ],
+            2,
+            open_socket,
+        )
+        self.assertEqual(result, "ipv6")
+        self.assertLess(time.monotonic() - started, 0.3)
 
     def test_the_session_is_closed_after_a_reply(self):
         session = ScriptedSession([(250, "OK"), (550, "5.1.1 user unknown")])
