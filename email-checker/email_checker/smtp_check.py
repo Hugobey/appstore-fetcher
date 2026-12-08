@@ -2,7 +2,9 @@
 
 The checker opens SMTP, sends EHLO, MAIL FROM, and RCPT TO, then quits.
 It never sends DATA and never uses an account password. A timeout, a refused
-connection, or a policy rejection is not proof that the mailbox is missing.
+connection, or a server that hides the mailbox is not proof that it is missing.
+A delivery rejection such as Apple's 554 5.7.1 local policy is reported on its
+own. EMAIL_CHECKER_POLICY=drop removes those addresses from the prospect list.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import socket
 import ssl
 import sys
 import threading
+import time
 
 _LOCK = threading.Lock()
 _FORCED: bool | None = None
@@ -42,10 +45,27 @@ _WEAK = (
     "n’existe pas",
     "address does not exist",
 )
+# A server refusing the message. Distinct from "relay access denied", which
+# only means the server will not say whether the mailbox exists.
+_POLICY = (
+    "message rejected",
+    "local policy",
+    "hm08",
+    "ht204137",
+)
 
 
 class TlsRetry(Exception):
     """STARTTLS failed. The caller opens a clear connection and tries once more."""
+
+
+class SmtpReply(Exception):
+    """The server answered before the recipient check, usually on the greeting."""
+
+    def __init__(self, code: int, text: str) -> None:
+        self.code = code
+        self.text = text
+        super().__init__(f"{code} {text}")
 
 
 class SmtpVerdict:
@@ -80,11 +100,9 @@ def reset_limits() -> None:
 
 
 def classify_reply(code: int, message: str) -> str:
-    """Return accepted, rejected, temporary, or blocked."""
+    """Return accepted, rejected, policy, temporary, or blocked."""
     if code in (250, 251):
         return "accepted"
-    if 400 <= code < 500:
-        return "temporary"
     if code < 500:
         return "temporary"
     text = (message or "").lower()
@@ -92,6 +110,8 @@ def classify_reply(code: int, message: str) -> str:
         return "rejected"
     if any(phrase in text for phrase in _WEAK) and "sender" not in text:
         return "rejected"
+    if any(phrase in text for phrase in _POLICY):
+        return "policy"
     return "blocked"
 
 
@@ -144,15 +164,25 @@ def run_dialogue(session, address: str) -> tuple[str, str]:
 
 
 def probe(address: str, hosts: list[str], *, connect=None) -> SmtpVerdict:
-    """Connect to the MX hosts in order. Stop when one answers or blocks probing."""
+    """Connect to the MX hosts in order. Stop when one answers or the budget ends."""
     domain = address.rsplit("@", 1)[1].lower()
     if _is_blocked(domain):
         return SmtpVerdict("skipped", "blocked", "unknown", "Server does not disclose mailbox validity")
     opener = connect or _connect
+    deadline = time.monotonic() + _timeout()
     last = "failed"
     for host in list(hosts)[:3]:
+        remaining = deadline - time.monotonic()
+        if remaining < 0.5:
+            last = "timeout"
+            break
         try:
-            recipient, catchall = _speak(opener, host, address)
+            recipient, catchall = _speak(opener, host, address, remaining)
+        except SmtpReply as exc:
+            kind = classify_reply(exc.code, exc.text)
+            if kind in {"blocked", "policy"}:
+                _block(domain)
+            return SmtpVerdict("ok", kind, "unknown", _recipient_reason(kind, "unknown"))
         except TimeoutError:
             last = "timeout"
             continue
@@ -162,39 +192,83 @@ def probe(address: str, hosts: list[str], *, connect=None) -> SmtpVerdict:
         except OSError:
             last = "failed"
             continue
-        if recipient == "blocked":
+        if recipient in {"blocked", "policy"}:
             _block(domain)
         return SmtpVerdict("ok", recipient, catchall, _recipient_reason(recipient, catchall))
     return SmtpVerdict(last, "skipped", "unknown", _connection_reason(last))
 
 
-def _speak(opener, host: str, address: str) -> tuple[str, str]:
-    session = opener(host, _port(), _timeout(), tls=True)
+def _speak(opener, host: str, address: str, timeout: float) -> tuple[str, str]:
+    session = opener(host, _port(), timeout, tls=True)
     try:
         try:
             return run_dialogue(session, address)
-        except TlsRetry:
+        except TlsRetry as exc:
+            cause = exc.__cause__
+            if isinstance(cause, (TimeoutError, socket.timeout)):
+                raise TimeoutError("timed out") from exc
             session.close()
-            session = opener(host, _port(), _timeout(), tls=False)
+            session = opener(host, _port(), timeout, tls=False)
             return run_dialogue(session, address)
     finally:
         session.close()
 
 
 def _connect(host: str, port: int, timeout: float, tls: bool = True):
-    client = smtplib.SMTP(timeout=timeout)
     try:
-        client.connect(host, port)
+        sock = _first_socket(host, port, timeout)
     except socket.timeout as exc:
+        raise TimeoutError(str(exc)) from exc
+    client = smtplib.SMTP(timeout=timeout)
+    client.sock = sock
+    client.file = sock.makefile("rb")
+    try:
+        code, message = client.getreply()
+    except (TimeoutError, socket.timeout) as exc:
         client.close()
         raise TimeoutError(str(exc)) from exc
-    except ConnectionRefusedError:
+    except smtplib.SMTPServerDisconnected as exc:
+        client.close()
+        if "timed out" in str(exc).lower():
+            raise TimeoutError(str(exc)) from exc
+        raise
+    except Exception:
         client.close()
         raise
-    except OSError:
+    if code != 220:
+        text = _text(message)
         client.close()
-        raise
+        raise SmtpReply(code, text)
     return _LiveSession(client, tls=tls)
+
+
+def _first_socket(host: str, port: int, timeout: float, connect_to=None, resolve=None):
+    """Open one address inside the host budget. Do not give every address the full timeout."""
+    deadline = time.monotonic() + timeout
+    lookup = resolve or socket.getaddrinfo
+    try:
+        found = lookup(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise OSError(str(exc)) from exc
+    opener = connect_to or socket.create_connection
+    last: Exception = TimeoutError("timed out")
+    tried = 0
+    for _family, _kind, _proto, _canon, sockaddr in found:
+        if tried >= 3:
+            break
+        remaining = deadline - time.monotonic()
+        if remaining < 0.5:
+            break
+        tried += 1
+        try:
+            return opener(sockaddr, min(remaining, max(timeout / 2, 1.0)))
+        except (TimeoutError, socket.timeout) as exc:
+            last = TimeoutError(str(exc) or "timed out")
+        except OSError as exc:
+            last = exc
+    if isinstance(last, TimeoutError):
+        raise TimeoutError("timed out")
+    raise last
 
 
 class _LiveSession:
@@ -232,7 +306,10 @@ class _LiveSession:
         if self._closed:
             return
         self._closed = True
+        sock = getattr(self.client, "sock", None)
         try:
+            if sock is not None:
+                sock.settimeout(1)
             self.client.quit()
         except Exception:
             try:
@@ -244,6 +321,8 @@ class _LiveSession:
 def _recipient_reason(recipient: str, catchall: str) -> str:
     if recipient == "rejected":
         return "Mail server rejected this recipient"
+    if recipient == "policy":
+        return "Mail server rejected delivery by local policy"
     if recipient == "accepted" and catchall == "yes":
         return "Domain accepts arbitrary recipients"
     if recipient == "accepted" and catchall == "no":

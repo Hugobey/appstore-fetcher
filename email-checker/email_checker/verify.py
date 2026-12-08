@@ -8,6 +8,7 @@ confirmed mailbox. Documentation domains stay so sample data is left intact.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 
@@ -196,6 +197,18 @@ def _from_smtp(address: str, status: str, syntax, verdict) -> EmailCheck:
             detail or "Mail server rejected this recipient",
             steps,
         )
+    if recipient == "policy":
+        drop = _policy_drops()
+        steps.append(("bad" if drop else "unknown", "Recipient", "Rejected by policy"))
+        return _done(
+            address,
+            not drop,
+            "policy",
+            "INVALID" if drop else "UNKNOWN",
+            detail or "Mail server rejected delivery by local policy",
+            steps,
+            "" if drop else _role_note(address),
+        )
     steps.append(("unknown", "Recipient", "Cannot be determined"))
     return _done(
         address,
@@ -254,6 +267,11 @@ def _from_dns(address: str, status: str, syntax) -> EmailCheck | None:
         "Domain does not accept mail",
         (syntax, domain_ok, ("bad", "MX Records", "Not found")),
     )
+
+
+def _policy_drops() -> bool:
+    """Drop a sender-policy rejection only when that control is turned on."""
+    return os.environ.get("EMAIL_CHECKER_POLICY", "").strip().lower() == "drop"
 
 
 def _role_note(address: str) -> str:

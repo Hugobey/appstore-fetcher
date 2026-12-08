@@ -1,3 +1,4 @@
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -113,6 +114,31 @@ class EmailCheckTests(unittest.TestCase):
         )
         self.assertTrue(result.ok)
         self.assertEqual(result.result, "CATCH-ALL")
+
+    def test_a_sender_policy_rejection_stays_unless_drop_is_set(self):
+        detail = "Mail server rejected delivery by local policy"
+        kept = check_address(
+            "contact@studio.com",
+            lookup=lambda _domain: "mx",
+            domains=frozenset(),
+            smtp=_verdict(recipient="policy", catchall="unknown", detail=detail),
+        )
+        self.assertTrue(kept.ok)
+        self.assertEqual(kept.result, "UNKNOWN")
+        self.assertEqual(kept.steps[-1][2], "Rejected by policy")
+        os.environ["EMAIL_CHECKER_POLICY"] = "drop"
+        try:
+            dropped = check_address(
+                "contact@studio.com",
+                lookup=lambda _domain: "mx",
+                domains=frozenset(),
+                smtp=_verdict(recipient="policy", catchall="unknown", detail=detail),
+            )
+        finally:
+            os.environ.pop("EMAIL_CHECKER_POLICY", None)
+        self.assertFalse(dropped.ok)
+        self.assertEqual(dropped.result, "INVALID")
+        self.assertEqual(dropped.detail, detail)
 
     def test_a_blocked_or_temporary_server_is_unknown(self):
         for recipient, detail in (

@@ -1,10 +1,19 @@
 import sys
+import time
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from email_checker.smtp_check import SmtpVerdict, TlsRetry, classify_reply, probe, reset_limits, run_dialogue
+from email_checker.smtp_check import (
+    SmtpVerdict,
+    TlsRetry,
+    _first_socket,
+    classify_reply,
+    probe,
+    reset_limits,
+    run_dialogue,
+)
 
 
 class ScriptedSession:
@@ -55,6 +64,13 @@ class SmtpDialogueTests(unittest.TestCase):
         self.assertEqual(classify_reply(553, "5.1.1 no such user"), "rejected")
         self.assertEqual(classify_reply(550, "5.7.1 Relay access denied"), "blocked")
         self.assertEqual(classify_reply(550, "Recipient address rejected: Access denied"), "blocked")
+        self.assertEqual(
+            classify_reply(
+                554,
+                "5.7.1 [HM08] Message rejected due to local policy. Please visit https://support.apple.com/en-us/HT204137",
+            ),
+            "policy",
+        )
         self.assertEqual(classify_reply(450, "4.2.1 mailbox temporarily unavailable"), "temporary")
         self.assertEqual(classify_reply(451, "try again later"), "temporary")
         self.assertEqual(classify_reply(452, "insufficient storage"), "temporary")
@@ -123,6 +139,44 @@ class SmtpDialogueTests(unittest.TestCase):
         self.assertEqual(seen, [True, False])
         self.assertEqual(verdict.recipient, "accepted")
         self.assertEqual(verdict.catchall, "no")
+
+    def test_a_local_policy_reply_stops_without_a_second_recipient(self):
+        session = ScriptedSession([
+            (250, "OK"),
+            (554, "5.7.1 [HM08] Message rejected due to local policy"),
+        ])
+        recipient, catchall = run_dialogue(session, "contact@bluecometlabs.co")
+        self.assertEqual(recipient, "policy")
+        self.assertEqual(catchall, "unknown")
+        self.assertEqual(len(session.commands), 2)
+
+    def test_several_addresses_share_one_timeout_budget(self):
+        def resolve(_host, _port, type=0):
+            return [(None, None, None, None, (f"203.0.113.{index}", 25)) for index in range(6)]
+
+        allotted = []
+
+        def connect_to(_sockaddr, timeout):
+            allotted.append(timeout)
+            raise TimeoutError("timed out")
+
+        with self.assertRaises(TimeoutError):
+            _first_socket("mx.example", 25, 8, connect_to=connect_to, resolve=resolve)
+        self.assertEqual(len(allotted), 3)
+        self.assertTrue(all(item <= 4.01 for item in allotted))
+
+        slept = []
+
+        def slow(_sockaddr, timeout):
+            slept.append(timeout)
+            time.sleep(0.3)
+            raise TimeoutError("timed out")
+
+        started = time.monotonic()
+        with self.assertRaises(TimeoutError):
+            _first_socket("mx.example", 25, 0.7, connect_to=slow, resolve=resolve)
+        self.assertLess(time.monotonic() - started, 1.1)
+        self.assertLess(len(slept), 6)
 
     def test_the_session_is_closed_after_a_reply(self):
         session = ScriptedSession([(250, "OK"), (550, "5.1.1 user unknown")])

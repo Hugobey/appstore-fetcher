@@ -27,7 +27,9 @@ Domains with an MX record are checked at that host, in preference order, at most
 
 A second RCPT TO uses one random address on that domain. The same domain is not probed again after a block, and a catch-all answer is remembered for the rest of the run.
 
-`EMAIL_CHECKER_SMTP=0` skips the mail-server conversation. `EMAIL_CHECKER_SMTP_TIMEOUT` is the per-host timeout in seconds (default 8). `EMAIL_CHECKER_SMTP_DEBUG=1` prints the SMTP replies.
+`EMAIL_CHECKER_SMTP=0` skips the mail-server conversation. `EMAIL_CHECKER_SMTP_TIMEOUT` is the whole mail-server check in seconds (default 8). One host can publish several addresses; they share that budget instead of each waiting the full time. `EMAIL_CHECKER_SMTP_DEBUG=1` prints the SMTP replies.
+
+A reply such as `554 5.7.1` "Message rejected due to local policy" means the server refused the sender. It does not prove the mailbox is missing, so the address stays and the report says `Rejected by policy`. Set `EMAIL_CHECKER_POLICY=drop` to remove those addresses. A timeout still stays, because the server never answered.
 
 Major providers often refuse mailbox enumeration. Those addresses come back UNKNOWN.
 
