@@ -11,6 +11,7 @@ An address is INVALID when any of these is true:
 - The syntax is not a usable email.
 - The domain, or a parent domain, is on the disposable blocklist.
 - DNS says the domain does not exist, has no mail server, or publishes a null MX.
+- The domain has no MX record and its own address does not accept a mail connection.
 - The domain's mail server explicitly rejects the recipient.
 
 An address is VALID only when the mail server accepts that recipient and rejects a random address on the same domain. A server that accepts every recipient is CATCH-ALL, not VALID. A timeout, a refused connection, a temporary SMTP error, or a server that hides mailbox status is UNKNOWN. UNKNOWN and CATCH-ALL stay on the prospect list. INVALID is removed.
@@ -29,7 +30,7 @@ A second RCPT TO uses one random address on that domain. The same domain is not 
 
 `EMAIL_CHECKER_SMTP=0` skips the mail-server conversation. `EMAIL_CHECKER_SMTP_TIMEOUT` is the whole mail-server check in seconds (default 8). One host can publish several addresses; they share that budget instead of each waiting the full time. `EMAIL_CHECKER_SMTP_DEBUG=1` prints the SMTP replies.
 
-A reply such as `554 5.7.1` "Message rejected due to local policy" means the server refused the sender. It does not prove the mailbox is missing, so the address stays and the report says `Rejected by policy`. Set `EMAIL_CHECKER_POLICY=drop` to remove those addresses. A timeout still stays, because the server never answered.
+A reply such as `554 5.7.1` "Message rejected due to local policy" means the server refused the sender. It does not prove the mailbox is missing, so the address stays and the report says `Rejected by policy`. Set `EMAIL_CHECKER_POLICY=drop` to remove those addresses. A timeout against a published MX record still stays, because that server never answered. A domain with no MX record is removed when its own address does not accept the connection.
 
 Major providers often refuse mailbox enumeration. Those addresses come back UNKNOWN.
 

@@ -167,6 +167,19 @@ class EmailCheckTests(unittest.TestCase):
         self.assertEqual(result.result, "UNKNOWN")
         self.assertEqual(result.steps[3][2], "Timed out")
 
+    def test_an_implicit_mail_server_that_does_not_connect_is_invalid(self):
+        result = check_address(
+            "timery@indieapps.space",
+            lookup=lambda _domain: "a",
+            domains=frozenset(),
+            smtp=_verdict(connection="timeout", recipient="skipped", detail="Mail server timed out"),
+        )
+        self.assertFalse(result.ok)
+        self.assertEqual(result.result, "INVALID")
+        self.assertEqual(result.reason, "no_mail")
+        self.assertEqual(result.detail, "Domain does not accept mail")
+        self.assertEqual(result.steps[-1][2], "No mail server")
+
     def test_an_implicit_mx_still_asks_the_domain(self):
         seen = {}
 

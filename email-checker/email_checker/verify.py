@@ -163,6 +163,16 @@ def _from_smtp(address: str, status: str, syntax, verdict) -> EmailCheck:
     recipient = getattr(verdict, "recipient", "skipped")
     catchall = getattr(verdict, "catchall", "unknown")
     detail = getattr(verdict, "detail", "") or ""
+    if status == "a" and connection != "ok":
+        steps.append(("bad", "SMTP Connection", "No mail server"))
+        return _done(
+            address,
+            False,
+            "no_mail",
+            "INVALID",
+            "Domain does not accept mail",
+            steps,
+        )
     if connection == "ok":
         steps.append(("ok", "SMTP Connection", "Successful"))
     elif connection == "timeout":
