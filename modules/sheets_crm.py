@@ -375,8 +375,24 @@ def _platform_label(value: str) -> str:
     return (value or "").strip()
 
 
+def sheet_columns(headers: list[str]) -> list[str]:
+    """CRM columns, keeping contact dates and notes when the sheet already has them.
+
+    First contacted stays immediately before Last contacted. Description stays
+    last. Opening the CRM must not treat those columns as an old schema and
+    delete them.
+    """
+    present = {_norm_header(header) for header in _clean_headers(headers)}
+    columns = list(CRM_COLUMNS)
+    if "first contacted" in present:
+        columns.insert(columns.index("Last contacted"), "First contacted")
+    if "description" in present:
+        columns.append("Description")
+    return columns
+
+
 def schema_is_current(headers: list[str]) -> bool:
-    return _clean_headers(headers) == list(CRM_COLUMNS)
+    return _clean_headers(headers) == sheet_columns(headers)
 
 
 def migrate_row(headers: list[str], row: list) -> list[str]:
@@ -421,13 +437,17 @@ def migrate_row(headers: list[str], row: list) -> list[str]:
         "Website": cell("website", "developer website", "website url"),
         "Last contacted": cell("last contacted") or cell("sent date"),
     }
-    return [values[column] for column in CRM_COLUMNS]
+    if "first contacted" in lookup:
+        values["First contacted"] = cell("first contacted")
+    if "description" in lookup:
+        values["Description"] = cell("description")
+    return [values[column] for column in sheet_columns(headers)]
 
 
 def migrate_sheet_values(values: list[list], header_index: int) -> list[list[str]]:
     """Header plus every physical data row, so sheet row numbers stay put."""
     headers = values[header_index] if header_index < len(values) else []
-    grid = [list(CRM_COLUMNS)]
+    grid = [sheet_columns(headers)]
     for row in values[header_index + 1 :]:
         grid.append(migrate_row(headers, row))
     return grid

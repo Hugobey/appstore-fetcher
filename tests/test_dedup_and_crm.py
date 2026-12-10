@@ -183,6 +183,45 @@ class CrmShapeTests(unittest.TestCase):
         again = migrate_row(grid[0], grid[1])
         self.assertEqual(again, grid[1])
 
+    def test_contact_dates_and_notes_stay_on_the_sheet(self):
+        from modules.crm import _write_migrated
+        from modules.sheets_crm import CRM_COLUMNS, migrate_row, schema_is_current
+
+        columns = list(CRM_COLUMNS)
+        columns.insert(columns.index("Last contacted"), "First contacted")
+        columns.append("Description")
+        self.assertTrue(schema_is_current(columns))
+        only_dates = list(CRM_COLUMNS)
+        only_dates.insert(only_dates.index("Last contacted"), "First contacted")
+        self.assertTrue(schema_is_current(only_dates))
+        self.assertTrue(schema_is_current(list(CRM_COLUMNS)))
+        self.assertFalse(schema_is_current(columns + ["Review count"]))
+        row = [""] * len(columns)
+        row[0] = "Tideform"
+        row[columns.index("First contacted")] = "2026-12-02"
+        row[columns.index("Last contacted")] = "2026-12-07"
+        row[columns.index("Description")] = "FEEDBACK SENT"
+        row[columns.index("Status")] = "Sent"
+        migrated = migrate_row(columns, row)
+        self.assertEqual(migrated[columns.index("First contacted")], "2026-12-02")
+        self.assertEqual(migrated[columns.index("Last contacted")], "2026-12-07")
+        self.assertEqual(migrated[columns.index("Description")], "FEEDBACK SENT")
+        self.assertEqual(migrated[columns.index("Status")], "Sent")
+        self.assertEqual(len(migrated), len(columns))
+
+        class Sheet:
+            def __init__(self):
+                self.updates = []
+
+            def update(self, values, range_name, value_input_option):
+                self.updates.append((range_name, values, value_input_option))
+
+        sheet = Sheet()
+        grid = [columns, migrated]
+        _write_migrated(sheet, 1, grid, len(columns))
+        self.assertEqual(sheet.updates[0][0], "A1:Q2")
+        self.assertEqual(len(sheet.updates), 1)
+
     def test_formula_injection_is_neutralized(self):
         self.assertTrue(safe_cell("=HYPERLINK(\"x\")").startswith("'"))
         self.assertEqual(safe_cell("Quiet Focus"), "Quiet Focus")

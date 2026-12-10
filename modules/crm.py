@@ -284,7 +284,7 @@ class GoogleSheetCRM:
         while headers and not headers[-1]:
             headers.pop()
         if schema_is_current(headers):
-            return cls(spreadsheet, worksheet, header_index + 1, list(CRM_COLUMNS))
+            return cls(spreadsheet, worksheet, header_index + 1, headers)
         grid = migrate_sheet_values(values, header_index)
         width = max((len(row) for row in values[header_index:]), default=len(headers))
         try:
@@ -621,12 +621,13 @@ def _write_migrated(worksheet, header_row: int, grid: list[list[str]], old_width
     """Replace the header and every data row. Rows above the header stay untouched."""
     start = int(header_row)
     end = start + len(grid) - 1
-    end_col = column_letter(len(CRM_COLUMNS))
+    width = max((len(row) for row in grid), default=len(CRM_COLUMNS))
+    end_col = column_letter(width)
     worksheet.update(values=grid, range_name=f"A{start}:{end_col}{end}", value_input_option="RAW")
-    if old_width <= len(CRM_COLUMNS):
+    if old_width <= width:
         return
-    blanks = [[""] * (old_width - len(CRM_COLUMNS)) for _ in grid]
-    clear_start = column_letter(len(CRM_COLUMNS) + 1)
+    blanks = [[""] * (old_width - width) for _ in grid]
+    clear_start = column_letter(width + 1)
     clear_end = column_letter(old_width)
     worksheet.update(
         values=blanks,
