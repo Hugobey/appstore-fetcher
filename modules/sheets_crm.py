@@ -376,11 +376,13 @@ def _platform_label(value: str) -> str:
 
 
 def sheet_columns(headers: list[str]) -> list[str]:
-    """CRM columns, keeping contact dates and notes when the sheet already has them.
+    """CRM columns, keeping contact dates, notes, and the outreach template.
 
     First contacted stays immediately before Last contacted. Description stays
-    last. Opening the CRM must not treat those columns as an old schema and
-    delete them.
+    after that. Template stays last when the sheet already has it. Opening the
+    CRM must not treat those columns as an old schema and delete them.
+    The outreach extension writes the template name after a send. Imports leave
+    the cell blank. A Template header that is not last is still an old layout.
     """
     present = {_norm_header(header) for header in _clean_headers(headers)}
     columns = list(CRM_COLUMNS)
@@ -388,6 +390,8 @@ def sheet_columns(headers: list[str]) -> list[str]:
         columns.insert(columns.index("Last contacted"), "First contacted")
     if "description" in present:
         columns.append("Description")
+    if "template" in present:
+        columns.append("Template")
     return columns
 
 
@@ -441,6 +445,8 @@ def migrate_row(headers: list[str], row: list) -> list[str]:
         values["First contacted"] = cell("first contacted")
     if "description" in lookup:
         values["Description"] = cell("description")
+    if "template" in lookup:
+        values["Template"] = cell("template", "email template", "message template")
     return [values[column] for column in sheet_columns(headers)]
 
 

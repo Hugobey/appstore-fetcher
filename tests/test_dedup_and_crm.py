@@ -196,6 +196,10 @@ class CrmShapeTests(unittest.TestCase):
         self.assertTrue(schema_is_current(only_dates))
         self.assertTrue(schema_is_current(list(CRM_COLUMNS)))
         self.assertFalse(schema_is_current(columns + ["Review count"]))
+        with_template = columns + ["Template"]
+        self.assertTrue(schema_is_current(with_template))
+        shifted = columns[:3] + ["Template"] + columns[3:]
+        self.assertFalse(schema_is_current(shifted))
         row = [""] * len(columns)
         row[0] = "Tideform"
         row[columns.index("First contacted")] = "2026-12-02"
@@ -208,6 +212,11 @@ class CrmShapeTests(unittest.TestCase):
         self.assertEqual(migrated[columns.index("Description")], "FEEDBACK SENT")
         self.assertEqual(migrated[columns.index("Status")], "Sent")
         self.assertEqual(len(migrated), len(columns))
+        template_row = row + ["Short introduction"]
+        kept_template = migrate_row(with_template, template_row)
+        self.assertEqual(kept_template[with_template.index("Template")], "Short introduction")
+        self.assertEqual(kept_template[with_template.index("Description")], "FEEDBACK SENT")
+        self.assertEqual(kept_template[with_template.index("First contacted")], "2026-12-02")
 
         class Sheet:
             def __init__(self):
