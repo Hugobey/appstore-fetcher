@@ -375,9 +375,16 @@ class SheetLayoutTests(unittest.TestCase):
         sent = formulas['=$L2="Sent"']
         self.assertEqual(sent["backgroundColor"], rgb("#E8F0FE"))
         self.assertEqual(sent["textFormat"]["foregroundColor"], rgb("#1967D2"))
+        self.assertEqual(formulas['=$L2="Follow Up 1"']["backgroundColor"], rgb("#FDF7DF"))
+        self.assertNotIn("textFormat", formulas['=$L2="Follow Up 1"'])
+        self.assertEqual(formulas['=$L2="Follow Up 2"']["backgroundColor"], rgb("#FDF7DF"))
         self.assertEqual(formulas['=$L2="Follow-Up"']["backgroundColor"], rgb("#E8F0FE"))
         self.assertEqual(formulas['=$L2="Replied"']["backgroundColor"], rgb("#FEF7E0"))
         self.assertEqual(formulas['=$L2="Replied"']["textFormat"]["foregroundColor"], rgb("#B06000"))
+        self.assertEqual(formulas['=$L2="In Discussion"']["backgroundColor"], rgb("#FFDFB0"))
+        self.assertEqual(formulas['=$L2="Proposal Sent"']["backgroundColor"], rgb("#F1E4FA"))
+        self.assertEqual(formulas['=$L2="Won"']["backgroundColor"], rgb("#E6F4EA"))
+        self.assertNotIn("textFormat", formulas['=$L2="Won"'])
         booked = formulas['=$L2="Booked"']
         self.assertEqual(booked["backgroundColor"], rgb("#E6F4EA"))
         self.assertEqual(booked["textFormat"]["foregroundColor"], rgb("#137333"))

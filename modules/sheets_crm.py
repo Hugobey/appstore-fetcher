@@ -35,9 +35,14 @@ CRM_COLUMNS = [
 STATUS_OPTIONS = [
     "To Contact",
     "Sent",
+    "Follow Up 1",
+    "Follow Up 2",
     "Follow-Up",
     "Replied",
+    "In Discussion",
     "Booked",
+    "Proposal Sent",
+    "Won",
     "Not Interested",
 ]
 LAYOUT_ROWS = 1000
@@ -64,9 +69,14 @@ DEFAULT_COLUMN_WIDTH = 150
 _STATUS_COLORS = {
     "To Contact": ("#F8F9FA", None, False),
     "Sent": ("#E8F0FE", "#1967D2", False),
+    "Follow Up 1": ("#FDF7DF", None, False),
+    "Follow Up 2": ("#FDF7DF", None, False),
     "Follow-Up": ("#E8F0FE", "#1967D2", False),
     "Replied": ("#FEF7E0", "#B06000", False),
+    "In Discussion": ("#FFDFB0", None, False),
     "Booked": ("#E6F4EA", "#137333", False),
+    "Proposal Sent": ("#F1E4FA", None, False),
+    "Won": ("#E6F4EA", None, False),
     "Not Interested": ("#FCE8E6", "#80868B", True),
 }
 _STATUS_REMAP = {
