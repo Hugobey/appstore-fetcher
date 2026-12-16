@@ -35,6 +35,7 @@ CRM_COLUMNS = [
 STATUS_OPTIONS = [
     "To Contact",
     "Sent",
+    "Bounced",
     "Follow Up 1",
     "Follow Up 2",
     "Follow-Up",
@@ -69,6 +70,7 @@ DEFAULT_COLUMN_WIDTH = 150
 _STATUS_COLORS = {
     "To Contact": ("#F8F9FA", None, False),
     "Sent": ("#E8F0FE", "#1967D2", False),
+    "Bounced": ("#FCE8E6", "#C5221F", False),
     "Follow Up 1": ("#FDF7DF", None, False),
     "Follow Up 2": ("#FDF7DF", None, False),
     "Follow-Up": ("#E8F0FE", "#1967D2", False),

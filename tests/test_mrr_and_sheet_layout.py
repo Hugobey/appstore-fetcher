@@ -375,6 +375,10 @@ class SheetLayoutTests(unittest.TestCase):
         sent = formulas['=$L2="Sent"']
         self.assertEqual(sent["backgroundColor"], rgb("#E8F0FE"))
         self.assertEqual(sent["textFormat"]["foregroundColor"], rgb("#1967D2"))
+        bounced = formulas['=$L2="Bounced"']
+        self.assertEqual(bounced["backgroundColor"], rgb("#FCE8E6"))
+        self.assertEqual(bounced["textFormat"]["foregroundColor"], rgb("#C5221F"))
+        self.assertNotIn("strikethrough", bounced["textFormat"])
         self.assertEqual(formulas['=$L2="Follow Up 1"']["backgroundColor"], rgb("#FDF7DF"))
         self.assertNotIn("textFormat", formulas['=$L2="Follow Up 1"'])
         self.assertEqual(formulas['=$L2="Follow Up 2"']["backgroundColor"], rgb("#FDF7DF"))
