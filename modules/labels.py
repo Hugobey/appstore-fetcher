@@ -102,6 +102,28 @@ UPDATE_LABELS = {
     "365d": "365 days",
     "any": "No restriction",
 }
+
+
+def update_window_days(value) -> int | None:
+    """Day count for a last-update window, including a custom value such as 45d."""
+    if value in UPDATE_DAYS:
+        return UPDATE_DAYS[value]
+    text = str(value or "").strip().lower()
+    if text.endswith("d") and text[:-1].isdigit():
+        days = int(text[:-1])
+        if days >= 1:
+            return days
+    return None
+
+
+def update_window_label(value) -> str:
+    key = str(value or "")
+    if key in UPDATE_LABELS:
+        return UPDATE_LABELS[key]
+    days = update_window_days(key)
+    if days is None:
+        return key
+    return f"{days} days"
 TEAM_LABELS = {
     "solo": "Solo developer",
     "agency": "Agency",

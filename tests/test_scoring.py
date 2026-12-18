@@ -132,6 +132,18 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(unknown.developer_type, "unknown")
         self.assertIsNone(hard_filter_reason(unknown, targeting, self.today))
 
+    def test_custom_update_window_uses_the_entered_day_count(self):
+        targeting = {
+            "max_ratings": "any",
+            "max_app_age": "any",
+            "last_update": "45d",
+            "developer_type": "solo",
+        }
+        fresh = self._lead(updated=10, rating_count=80, has_iap=True, average_rating=4.6)
+        stale = self._lead(updated=50, rating_count=80, has_iap=True, average_rating=4.6)
+        self.assertIsNone(hard_filter_reason(fresh, targeting, self.today))
+        self.assertIn("45d", hard_filter_reason(stale, targeting, self.today))
+
     def test_minimum_ratings_exclude_only_known_counts_below_the_floor(self):
         targeting = {
             "max_ratings": "any",

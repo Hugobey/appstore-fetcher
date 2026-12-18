@@ -13,7 +13,7 @@ from modules.labels import (
     DEVELOPER_TYPES,
     LEGACY_DEVELOPER_TYPES,
     PLATFORMS,
-    UPDATE_DAYS,
+    update_window_days,
     PRICING_MODELS,
     USER_PROFILES,
 )
@@ -272,8 +272,10 @@ def validate_targeting(data: dict) -> dict:
         raise ConfigError(f"Unknown platform: {merged['platforms']}")
     if merged["max_app_age"] not in AGE_DAYS and merged["max_app_age"] != "any":
         raise ConfigError(f"Unknown app age: {merged['max_app_age']}")
-    if merged["last_update"] not in UPDATE_DAYS and merged["last_update"] != "any":
+    window = str(merged.get("last_update") or "").strip().lower()
+    if window != "any" and update_window_days(window) is None:
         raise ConfigError(f"Unknown update window: {merged['last_update']}")
+    merged["last_update"] = window
     if merged.get("max_ratings") == "any":
         merged["max_ratings"] = "any"
     else:

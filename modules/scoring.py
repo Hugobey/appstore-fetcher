@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from modules.dates import days_since, utc_today
-from modules.labels import AGE_DAYS, DEVELOPER_TYPES, LEGACY_DEVELOPER_TYPES, TEAM_LABELS, UPDATE_DAYS, label_for
+from modules.labels import AGE_DAYS, DEVELOPER_TYPES, LEGACY_DEVELOPER_TYPES, TEAM_LABELS, label_for, update_window_days
 from modules.models import Lead
 
 Evaluator = callable
@@ -541,9 +541,10 @@ def hard_filter_reason(lead: Lead, targeting: dict, today: date | None = None) -
         if age is not None and age > AGE_DAYS[age_key]:
             return f"launched {age} days ago, past the {age_key} limit"
     update_key = targeting.get("last_update")
-    if update_key in UPDATE_DAYS:
+    update_limit = update_window_days(update_key)
+    if update_limit is not None:
         updated = days_since(lead.last_update, current)
-        if updated is not None and updated > UPDATE_DAYS[update_key]:
+        if updated is not None and updated > update_limit:
             return f"updated {updated} days ago, past the {update_key} window"
     chosen = targeting.get("developer_types") or targeting.get("developer_type")
     return _developer_filter_reason(lead.developer_type, chosen)

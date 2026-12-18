@@ -13,8 +13,9 @@ from modules.labels import (
     PLATFORM_LABELS,
     PLATFORMS,
     PRICING_MODELS,
-    UPDATE_LABELS,
     UPDATE_WINDOWS,
+    update_window_days,
+    update_window_label,
     USER_PROFILES,
     WIZARD_PROFILES,
     label_for,
@@ -527,14 +528,24 @@ def _with_recommended(choices: list, recommended) -> list:
 
 
 def _ask_update(prompter, state, allow_back=False):
+    current = str(state.get("last_update") or "180d")
+    choices = _with_recommended(_as_choices(UPDATE_WINDOWS), "180d")
+    choices.append(("Custom value", "custom"))
+    presets = {value for value, _label in UPDATE_WINDOWS}
     answer = prompter.select(
         "🔄 How recently must the app have been updated?",
-        _with_back(_with_recommended(_as_choices(UPDATE_WINDOWS), "180d"), allow_back),
-        default=state.get("last_update") or "180d",
+        _with_back(choices, allow_back),
+        default=current if current in presets else "custom",
     )
     if answer is None or answer == BACK:
         return answer
-    return {"last_update": answer}
+    if answer != "custom":
+        return {"last_update": answer}
+    known = update_window_days(current)
+    value = _ask_int(prompter, "Updated within days", known if known is not None else 180, minimum=1, maximum=3650)
+    if value is None:
+        return None
+    return {"last_update": f"{value}d"}
 
 
 def _ask_volume(prompter, state, allow_back=False):
@@ -688,7 +699,7 @@ def describe(state: dict) -> list[tuple[str, str]]:
     rows.extend(
         [
             ("Maximum app age:", AGE_LABELS.get(state.get("max_app_age"), state.get("max_app_age"))),
-            ("Last update:", UPDATE_LABELS.get(state.get("last_update"), state.get("last_update"))),
+            ("Last update:", update_window_label(state.get("last_update"))),
             ("Target prospects:", str(state.get("target_prospects"))),
         ]
     )

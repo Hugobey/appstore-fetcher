@@ -9,6 +9,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from modules.config import load_scoring, load_settings, load_templates, validate_targeting
+from modules.errors import ConfigError
 from modules.dates import utc_today
 from contextlib import nullcontext
 
@@ -25,7 +26,7 @@ from modules.scraper import ApifyClient, search_jobs
 from modules.scoring import classify_developer, hard_filter_reason
 from modules.enricher import filter_by_mrr_ranges, hunt_target
 from modules.labels import ONBOARDING_CATEGORIES
-from modules.wizard import _ask_category, _ask_country, _ask_mrr_ranges, _ask_ratings, _steps, describe, run_wizard
+from modules.wizard import _ask_category, _ask_country, _ask_mrr_ranges, _ask_ratings, _ask_update, _steps, describe, run_wizard
 
 
 class WizardTests(unittest.TestCase):
@@ -210,6 +211,38 @@ class WizardTests(unittest.TestCase):
         self.assertLess(labels.index("MRR ranges:"), labels.index("Categories:"))
         self.assertEqual(labels.index("Categories:") - labels.index("App pricing:"), 2)
         self.assertIn("$5k - $10k MRR", dict(rows)["MRR ranges:"])
+
+    def test_last_update_accepts_a_custom_day_count(self):
+        prompter = ScriptedPrompter(["custom", "45"])
+        shown = []
+        original = prompter.select
+
+        def select(message, choices, default=None):
+            shown.append((list(choices), default))
+            return original(message, choices, default)
+
+        prompter.select = select
+        result = _ask_update(prompter, {"last_update": "90d"})
+        self.assertIn(("Custom value", "custom"), shown[0][0])
+        self.assertEqual(shown[0][1], "90d")
+        self.assertEqual(result["last_update"], "45d")
+        self.assertIn("Updated within days", prompter.prompts[1])
+        loaded = validate_targeting({**self.base, "last_update": "45d"})
+        self.assertEqual(loaded["last_update"], "45d")
+        self.assertEqual(dict(describe(loaded))["Last update:"], "45 days")
+        saved = ScriptedPrompter(["30d"])
+        defaults = []
+        saved_select = saved.select
+
+        def select_saved(message, choices, default=None):
+            defaults.append(default)
+            return saved_select(message, choices, default)
+
+        saved.select = select_saved
+        self.assertEqual(_ask_update(saved, {"last_update": "45d"})["last_update"], "30d")
+        self.assertEqual(defaults, ["custom"])
+        with self.assertRaises(ConfigError):
+            validate_targeting({**self.base, "last_update": "soon"})
 
     def test_mrr_ranges_checkbox_treats_none_and_all_as_unfiltered(self):
         seen = {}
